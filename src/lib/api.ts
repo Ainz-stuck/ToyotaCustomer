@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // ---- Types the UI uses ----
-export type PortalVehicle = { id: string; model: string; category: 'SUV' | 'Sedan' | 'Pickup' | 'MPV'; year: number; seats: string; availability: 'Available' | 'For Reservation'; summary: string };
+export type PortalVehicle = { id: string; model: string; category: string; year: number; seats: string; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
@@ -14,14 +14,14 @@ const sb: SupabaseClient | null = url && key ? createClient(url, key) : null;
 export const live = sb !== null; // true = real backend, false = placeholder data
 
 // ---- Placeholder data (used only while live === false) ----
-const mockVehicles: PortalVehicle[] = [
+const mockVehicles: PortalVehicle[] = ([
   { id: '1', model: 'Fortuner', category: 'SUV', year: 2026, seats: '7', availability: 'Available', summary: 'A spacious SUV designed for versatile journeys.' },
   { id: '2', model: 'Vios', category: 'Sedan', year: 2026, seats: '5', availability: 'Available', summary: 'A practical sedan for comfortable everyday driving.' },
   { id: '3', model: 'Hilux', category: 'Pickup', year: 2026, seats: '5', availability: 'Available', summary: 'Capability for demanding work and daily utility.' },
   { id: '4', model: 'Corolla Cross', category: 'SUV', year: 2026, seats: '5', availability: 'For Reservation', summary: 'Confident crossover comfort with hybrid efficiency.' },
   { id: '5', model: 'Innova', category: 'MPV', year: 2026, seats: '7', availability: 'Available', summary: 'Flexible space for families and passengers.' },
   { id: '6', model: 'Raize', category: 'SUV', year: 2026, seats: '5', availability: 'Available', summary: 'A compact SUV made for life in the city.' },
-];
+] as Omit<PortalVehicle, 'imageUrl' | 'variants'>[]).map((v) => ({ ...v, imageUrl: null, variants: [] }));
 const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
@@ -65,7 +65,7 @@ export const api = {
   async listVehicles(): Promise<PortalVehicle[]> {
     if (!sb) return mockVehicles;
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);
-    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), availability: v.availability, summary: v.summary ?? '' }));
+    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url ?? null, variants: Array.isArray(v.variants) ? v.variants : [] }));
   },
 
   // ----- test drive (guests allowed; do NOT add .select() to the anon insert) -----

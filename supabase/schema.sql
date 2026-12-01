@@ -113,10 +113,15 @@ create table public.units (                      -- admin "Inventory" page (stoc
 -- What the public site may see. Runs with owner rights, so anon needs no table access.
 -- Price is deliberately left out (the Figma cards don't show it).
 create view public.public_vehicles as
-  select id, model, trim_level, year, category, seats, summary, image_url,
-         case when status = 'Available' then 'Available' else 'For Reservation' end as availability
-  from public.vehicles
-  where published and status in ('Available','Reserved');
+  select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
+         case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
+         -- every trim offered for this model/year (drives the test-drive variant choices)
+         (select array_agg(distinct v2.trim_level order by v2.trim_level)
+            from public.vehicles v2
+           where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
+             and v2.published and v2.status in ('Available','Reserved')) as variants
+  from public.vehicles v
+  where v.published and v.status in ('Available','Reserved');
 
 -- ---------- sales ----------
 create table public.sales (

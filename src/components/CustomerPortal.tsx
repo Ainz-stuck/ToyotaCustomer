@@ -1,6 +1,8 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- vehicle photos come from Supabase Storage URLs */
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { api, type PortalVehicle, type Profile, type Inquiry, type Notice } from '../lib/api';
+import { DEALERSHIP_NAME, TEST_DRIVE_SLOTS } from '../lib/config';
 
 export type CustomerPage = 'home' | 'vehicles' | 'details' | 'test-drive' | 'inquiries' | 'saved' | 'notifications' | 'profile' | 'help';
 
@@ -18,7 +20,7 @@ function PortalLogo() {
   return <div className="portal-logo"><span>T</span><strong>TOYOTA</strong></div>;
 }
 
-function PortalHeader({ page, onNavigate, onSignIn, isCustomer, onLogout }: { page: CustomerPage; onNavigate: (page: CustomerPage) => void; onSignIn: () => void; isCustomer: boolean; onLogout: () => void }) {
+function PortalHeader({ page, onNavigate, onSignIn, isCustomer, onLogout, initials }: { initials: string; page: CustomerPage; onNavigate: (page: CustomerPage) => void; onSignIn: () => void; isCustomer: boolean; onLogout: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className="portal-header">
@@ -28,7 +30,7 @@ function PortalHeader({ page, onNavigate, onSignIn, isCustomer, onLogout }: { pa
       </nav>
       <div className="portal-account-actions">
         {isCustomer ? (
-          <><button className="portal-account" onClick={() => onNavigate('profile')}>JD</button><button className="portal-logout" onClick={onLogout}>Log out</button></>
+          <><button className="portal-account" onClick={() => onNavigate('profile')}>{initials || '•'}</button><button className="portal-logout" onClick={onLogout}>Log out</button></>
         ) : <button className="primary-button" onClick={onSignIn}>Customer sign in</button>}
       </div>
       <button className="portal-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle menu">Menu</button>
@@ -42,22 +44,23 @@ function PortalFooter({ onNavigate }: { onNavigate: (page: CustomerPage) => void
       <div><PortalLogo /><p>Explore Toyota vehicles and connect with our dealership team.</p></div>
       <div><strong>Explore</strong><button onClick={() => onNavigate('vehicles')}>Vehicles</button><button onClick={() => onNavigate('test-drive')}>Book a test drive</button></div>
       <div><strong>Customer</strong><button onClick={() => onNavigate('profile')}>My account</button><button onClick={() => onNavigate('help')}>Help & support</button></div>
-      <p className="portal-copyright">© 2026 Toyota Dealership. All rights reserved.</p>
+      <p className="portal-copyright">© {new Date().getFullYear()} {DEALERSHIP_NAME}. All rights reserved.</p>
     </footer>
   );
 }
 
-function VehicleVisual({ model, compact = false }: { model: string; compact?: boolean }) {
+function VehicleVisual({ model, imageUrl, compact = false }: { model: string; imageUrl?: string | null; compact?: boolean }) {
+  if (imageUrl) return <div className={`vehicle-visual has-image ${compact ? 'compact' : ''}`}><img src={imageUrl} alt={`Toyota ${model}`} loading="lazy" /></div>;
   return <div className={`vehicle-visual ${compact ? 'compact' : ''}`}><span className="vehicle-silhouette">T</span><small>Toyota {model}</small></div>;
 }
 
 function VehicleCard({ vehicle, saved, onSave, onDetails, onTestDrive }: { vehicle: PortalVehicle; saved: boolean; onSave: () => void; onDetails: () => void; onTestDrive: () => void }) {
   return (
     <article className="portal-vehicle-card">
-      <VehicleVisual model={vehicle.model} />
+      <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
       <button className={`save-button ${saved ? 'saved' : ''}`} onClick={onSave} aria-label={saved ? 'Remove saved vehicle' : 'Save vehicle'}>{saved ? '♥' : '♡'}</button>
       <p className="eyebrow">{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><span>Model Year {vehicle.year}</span>
-      <div className="vehicle-card-facts"><span><strong>{vehicle.seats}</strong> Seats</span><span><strong>View</strong> Engine</span><span><strong>View</strong> Variant</span></div>
+      <div className="vehicle-card-facts"><span><strong>{vehicle.seats}</strong> Seats</span><span><strong>{vehicle.year}</strong> Model year</span><span><strong>{vehicle.variants.length || '—'}</strong> {vehicle.variants.length === 1 ? 'Variant' : 'Variants'}</span></div>
       <StatusPill>{vehicle.availability}</StatusPill>
       <div className="vehicle-card-actions"><button className="secondary-button" onClick={onDetails}>View details</button><button className="primary-button" onClick={onTestDrive}>Test drive</button></div>
     </article>
@@ -68,31 +71,32 @@ function StatusPill({ children }: { children: ReactNode }) {
   return <span className={`portal-status ${String(children).toLowerCase().replaceAll(' ', '-')}`}>{children}</span>;
 }
 
-function HomePage({ onNavigate, vehicles }: { onNavigate: (page: CustomerPage) => void; vehicles: PortalVehicle[] }) {
+function HomePage({ onNavigate, vehicles, onSelect, onCategory }: { onNavigate: (page: CustomerPage) => void; vehicles: PortalVehicle[]; onSelect: (vehicle: PortalVehicle) => void; onCategory: (category: string) => void }) {
   return (
     <>
       <section className="portal-hero">
         <div><p className="eyebrow">Discover Toyota</p><h1>Find the Toyota<br />that moves you.</h1><span>Explore our vehicle collection, discover features, and connect with our dealership for your next automotive experience.</span><div><button className="primary-button" onClick={() => onNavigate('vehicles')}>Explore vehicles</button><button className="hero-link" onClick={() => onNavigate('test-drive')}>Book a test drive →</button></div></div>
-        <div className="hero-vehicle"><span>TOYOTA</span><b>FORTUNER</b><i /></div>
+        <div className="hero-vehicle"><span>TOYOTA</span><b>{vehicles[0]?.model.toUpperCase() ?? ''}</b><i /></div>
       </section>
       <section className="portal-section">
         <div className="portal-section-heading"><div><p className="eyebrow">Our collection</p><h2>Explore featured vehicles</h2></div><button onClick={() => onNavigate('vehicles')}>View all vehicles →</button></div>
-        <div className="featured-grid">{vehicles.slice(0, 3).map((vehicle) => <article key={vehicle.id} className="featured-card"><VehicleVisual model={vehicle.model} /><p>{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><span>{vehicle.summary}</span><button onClick={() => onNavigate('details')}>View details →</button></article>)}</div>
+        <div className="featured-grid">{vehicles.slice(0, 3).map((vehicle) => <article key={vehicle.id} className="featured-card"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} /><p>{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><span>{vehicle.summary}</span><button onClick={() => onSelect(vehicle)}>View details →</button></article>)}</div>
       </section>
-      <section className="category-section"><p className="eyebrow">Find your match</p><h2>Explore by vehicle category</h2><div>{['SUV', 'Sedan', 'Pickup', 'MPV'].map((category) => <button key={category} onClick={() => onNavigate('vehicles')}><strong>{category}</strong><span>Explore Toyota {category.toLowerCase()} models →</span></button>)}</div></section>
+      <section className="category-section"><p className="eyebrow">Find your match</p><h2>Explore by vehicle category</h2><div>{Array.from(new Set(vehicles.map((v) => v.category))).map((category) => <button key={category} onClick={() => onCategory(category)}><strong>{category}</strong><span>Explore Toyota {category.toLowerCase()} models →</span></button>)}</div></section>
       <section className="experience-banner"><div className="experience-art"><span>T</span></div><div><p className="eyebrow">Experience Toyota</p><h2>See it. Feel it. Drive it.</h2><p>Submit a test drive request and coordinate your preferred schedule with our dealership team.</p><button className="primary-button" onClick={() => onNavigate('test-drive')}>Schedule a test drive</button></div></section>
     </>
   );
 }
 
-function CatalogPage({ vehicles, savedIds, onSave, onSelect, onTestDrive }: { vehicles: PortalVehicle[]; savedIds: string[]; onSave: (id: string) => void; onSelect: (vehicle: PortalVehicle) => void; onTestDrive: (vehicle: PortalVehicle) => void }) {
+function CatalogPage({ vehicles, initialCategory, savedIds, onSave, onSelect, onTestDrive }: { initialCategory: string; vehicles: PortalVehicle[]; savedIds: string[]; onSave: (id: string) => void; onSelect: (vehicle: PortalVehicle) => void; onTestDrive: (vehicle: PortalVehicle) => void }) {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState(initialCategory);
+  const categories = useMemo(() => Array.from(new Set(vehicles.map((v) => v.category))), [vehicles]);
   const shown = useMemo(() => vehicles.filter((vehicle) => (category === 'All' || vehicle.category === category) && vehicle.model.toLowerCase().includes(query.toLowerCase())), [vehicles, query, category]);
   return (
     <div className="portal-page">
       <section className="portal-page-heading"><p className="eyebrow">Find your Toyota</p><h1>Explore our vehicles</h1><span>Find the Toyota vehicle that matches your needs and lifestyle.</span></section>
-      <div className="catalog-toolbar"><label>Search vehicles<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search vehicle model" /></label><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}><option>All</option><option>SUV</option><option>Sedan</option><option>Pickup</option><option>MPV</option></select></label></div>
+      <div className="catalog-toolbar"><label>Search vehicles<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search vehicle model" /></label><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}><option>All</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label></div>
       <div className="catalog-meta"><strong>{shown.length} vehicles</strong><span>Current filters: {category}</span></div>
       <div className="catalog-grid">{shown.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} saved={savedIds.includes(vehicle.id)} onSave={() => onSave(vehicle.id)} onDetails={() => onSelect(vehicle)} onTestDrive={() => onTestDrive(vehicle)} />)}</div>
       {!shown.length && <div className="portal-empty">No vehicles match your search.</div>}
@@ -104,8 +108,8 @@ function VehicleDetailsPage({ vehicle, saved, onSave, onTestDrive, onInquiry }: 
   return (
     <div className="portal-page">
       <button className="breadcrumb-button" onClick={() => history.back()}>Home / Vehicles / Toyota {vehicle.model}</button>
-      <section className="detail-hero"><VehicleVisual model={vehicle.model} /><div><p className="eyebrow">{vehicle.category} · Sample vehicle listing</p><h1>Toyota {vehicle.model}</h1><span>Model Year {vehicle.year} · New vehicle</span><StatusPill>{vehicle.availability}</StatusPill><div className="detail-price"><small>Dealership display price</small><strong>Price on request</strong><span>Final pricing and availability are subject to confirmation.</span></div><button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button><button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button><button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button></div></section>
-      <section className="detail-content"><article><h2>Vehicle overview</h2><p>Explore the Toyota {vehicle.model} through our dealership’s vehicle catalog. Detailed specifications, model variants, features, and pricing are confirmed by our dealership team.</p></article><article><h2>Technical specifications</h2><dl><div><dt>Brand</dt><dd>Toyota</dd></div><div><dt>Model</dt><dd>{vehicle.model}</dd></div><div><dt>Model year</dt><dd>{vehicle.year}</dd></div><div><dt>Category</dt><dd>{vehicle.category}</dd></div><div><dt>Seating capacity</dt><dd>{vehicle.seats}</dd></div><div><dt>Condition</dt><dd>New</dd></div></dl></article><article><h2>Features and equipment</h2><ul><li>Interior comfort features</li><li>Exterior convenience features</li><li>Driver assistance technology</li><li>Toyota safety equipment</li></ul></article></section>
+      <section className="detail-hero"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} /><div><p className="eyebrow">{vehicle.category}</p><h1>Toyota {vehicle.model}</h1><span>Model Year {vehicle.year}</span><StatusPill>{vehicle.availability}</StatusPill><div className="detail-price"><small>Dealership display price</small><strong>Price on request</strong><span>Final pricing and availability are subject to confirmation.</span></div><button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button><button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button><button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button></div></section>
+      <section className="detail-content"><article><h2>Vehicle overview</h2><p>{vehicle.summary || `Explore the Toyota ${vehicle.model} through our dealership’s vehicle catalog.`} Final pricing and availability are confirmed by our dealership team.</p></article><article><h2>Technical specifications</h2><dl><div><dt>Brand</dt><dd>Toyota</dd></div><div><dt>Model</dt><dd>{vehicle.model}</dd></div><div><dt>Model year</dt><dd>{vehicle.year}</dd></div><div><dt>Category</dt><dd>{vehicle.category}</dd></div><div><dt>Seating capacity</dt><dd>{vehicle.seats}</dd></div></dl></article>{vehicle.variants.length > 0 && <article><h2>Available variants</h2><ul>{vehicle.variants.map((v) => <li key={v}>{v}</li>)}</ul></article>}</section>
     </div>
   );
 }
@@ -122,9 +126,9 @@ function TestDrivePage({ vehicle, onComplete }: { vehicle: PortalVehicle; onComp
   return (
     <div className="portal-page booking-page"><section className="portal-page-heading"><p className="eyebrow">Experience Toyota</p><h1>Schedule your test drive</h1><span>Choose a preferred schedule and provide your contact information.</span></section>
       <form onSubmit={submit} className="booking-form">
-        <BookingSection number="1" title="Selected vehicle"><div className="selected-vehicle"><VehicleVisual model={vehicle.model} compact /><div><StatusPill>{vehicle.category}</StatusPill><h3>Toyota {vehicle.model}</h3><span>Model Year {vehicle.year}</span></div></div></BookingSection>
-        <BookingSection number="2" title="Vehicle variant"><div className="choice-grid">{['Variant Option A', 'Variant Option B', 'Not sure yet'].map((variant, index) => <label key={variant}><input type="radio" name="variant" value={variant} defaultChecked={index === 0} />{variant}</label>)}</div></BookingSection>
-        <BookingSection number="3" title="Preferred schedule"><div className="portal-form-grid"><label>Preferred date<input name="date" type="date" required /></label><label>Preferred time<select name="time" required defaultValue=""><option value="" disabled>Select a time slot</option><option>9:00 AM</option><option>10:00 AM</option><option>1:00 PM</option><option>3:00 PM</option></select></label></div></BookingSection>
+        <BookingSection number="1" title="Selected vehicle"><div className="selected-vehicle"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} compact /><div><StatusPill>{vehicle.category}</StatusPill><h3>Toyota {vehicle.model}</h3><span>Model Year {vehicle.year}</span></div></div></BookingSection>
+        <BookingSection number="2" title="Vehicle variant"><div className="choice-grid">{[...vehicle.variants, 'Not sure yet'].map((variant, index) => <label key={variant}><input type="radio" name="variant" value={variant} defaultChecked={index === 0} />{variant}</label>)}</div></BookingSection>
+        <BookingSection number="3" title="Preferred schedule"><div className="portal-form-grid"><label>Preferred date<input name="date" type="date" required /></label><label>Preferred time<select name="time" required defaultValue=""><option value="" disabled>Select a time slot</option>{TEST_DRIVE_SLOTS.map((slot) => <option key={slot}>{slot}</option>)}</select></label></div></BookingSection>
         <BookingSection number="4" title="Customer information"><div className="portal-form-grid"><label>First name<input name="firstName" required /></label><label>Last name<input name="lastName" required /></label><label>Email address<input name="email" type="email" required /></label><label>Contact number<input name="phone" required placeholder="+63 9XX XXX XXXX" /></label></div></BookingSection>
         {error && <div className="auth-alert" role="alert">{error}</div>}<label className="booking-consent"><input type="checkbox" required />I agree to be contacted by the dealership regarding this request.</label><button className="primary-button booking-submit" type="submit">Submit test drive request</button>
       </form>
@@ -136,7 +140,7 @@ function BookingSection({ number, title, children }: { number: string; title: st
   return <section className="booking-section"><div className="booking-title"><span>{number}</span><h2>{title}</h2></div>{children}</section>;
 }
 
-function AccountPage({ vehicles, page, onNavigate, savedIds, onRemoveSaved }: { vehicles: PortalVehicle[]; page: CustomerPage; onNavigate: (page: CustomerPage) => void; savedIds: string[]; onRemoveSaved: (id: string) => void }) {
+function AccountPage({ vehicles, page, onNavigate, onChoose, savedIds, onRemoveSaved }: { onChoose: (vehicle: PortalVehicle, page: CustomerPage) => void; vehicles: PortalVehicle[]; page: CustomerPage; onNavigate: (page: CustomerPage) => void; savedIds: string[]; onRemoveSaved: (id: string) => void }) {
   const [savedMessage, setSavedMessage] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
@@ -149,7 +153,7 @@ function AccountPage({ vehicles, page, onNavigate, savedIds, onRemoveSaved }: { 
   }, [page]);
   if (page === 'saved') {
     const savedVehicles = vehicles.filter((vehicle) => savedIds.includes(vehicle.id));
-    return <div className="portal-page"><AccountHeading title="Saved vehicles" subtitle="Review and compare your preferred Toyota vehicles." /><div className="catalog-grid">{savedVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} saved onSave={() => onRemoveSaved(vehicle.id)} onDetails={() => onNavigate('details')} onTestDrive={() => onNavigate('test-drive')} />)}</div>{!savedVehicles.length && <div className="portal-empty"><h3>No saved vehicles</h3><p>Save vehicles from the catalog to see them here.</p><button className="primary-button" onClick={() => onNavigate('vehicles')}>Browse vehicles</button></div>}</div>;
+    return <div className="portal-page"><AccountHeading title="Saved vehicles" subtitle="Review and compare your preferred Toyota vehicles." /><div className="catalog-grid">{savedVehicles.map((vehicle) => <VehicleCard key={vehicle.id} vehicle={vehicle} saved onSave={() => onRemoveSaved(vehicle.id)} onDetails={() => onChoose(vehicle, 'details')} onTestDrive={() => onChoose(vehicle, 'test-drive')} />)}</div>{!savedVehicles.length && <div className="portal-empty"><h3>No saved vehicles</h3><p>Save vehicles from the catalog to see them here.</p><button className="primary-button" onClick={() => onNavigate('vehicles')}>Browse vehicles</button></div>}</div>;
   }
   if (page === 'notifications') return <div className="portal-page"><AccountHeading title="Notifications" subtitle="Stay updated with appointments, inquiries, and dealership announcements." /><div className="notification-list">{notices.map((n) => <article key={n.id} className={n.read ? '' : 'unread'}><span>{n.read ? '✓' : '●'}</span><div><h3>{n.title}</h3><p>{n.body}</p></div><time>{n.date}</time></article>)}</div>{!notices.length && <div className="portal-empty"><h3>No notifications yet</h3></div>}</div>;
   if (page === 'inquiries') return <div className="portal-page"><AccountHeading title="My inquiries" subtitle="Keep track of vehicle questions and dealership conversations." />
@@ -187,9 +191,16 @@ export function CustomerPortal({ isCustomer, onSignIn, onStaffPortal, onLogout }
   const [vehicles, setVehicles] = useState<PortalVehicle[]>([]);
   const [selected, setSelected] = useState<PortalVehicle | null>(null);
   const selectedVehicle = selected ?? vehicles[0];
+  const [savedState, setSavedIds] = useState<string[]>([]);
+  const savedIds = isCustomer ? savedState : [];
   useEffect(() => { api.listVehicles().then(setVehicles).catch(() => {}); }, []);
-  useEffect(() => { if (isCustomer) api.listSaved().then(setSavedIds).catch(() => {}); else setSavedIds([]); }, [isCustomer]);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  useEffect(() => { if (isCustomer) api.listSaved().then(setSavedIds).catch(() => {}); }, [isCustomer]);
+  const [catalogCategory, setCatalogCategory] = useState('All');
+  const [initials, setInitials] = useState('');
+  useEffect(() => {
+    if (!isCustomer) return;
+    api.getProfile().then((p) => setInitials(((p.firstName[0] ?? '') + (p.lastName[0] ?? '')).toUpperCase())).catch(() => {});
+  }, [isCustomer]);
 
   function protectedNavigate(nextPage: CustomerPage) {
     const protectedPages: CustomerPage[] = ['inquiries', 'saved', 'notifications', 'profile'];
@@ -200,16 +211,16 @@ export function CustomerPortal({ isCustomer, onSignIn, onStaffPortal, onLogout }
   function toggleSaved(id: string) { if (!isCustomer) { onSignIn(); return; } const on = !savedIds.includes(id); setSavedIds((ids) => on ? [...ids, id] : ids.filter((i) => i !== id)); api.setSaved(id, on).catch(() => setSavedIds((ids) => on ? ids.filter((i) => i !== id) : [...ids, id])); }
 
   let content: ReactNode;
-  if (page === 'vehicles') content = <CatalogPage vehicles={vehicles} savedIds={savedIds} onSave={toggleSaved} onSelect={(vehicle) => chooseVehicle(vehicle, 'details')} onTestDrive={(vehicle) => chooseVehicle(vehicle, 'test-drive')} />;
+  if (page === 'vehicles') content = <CatalogPage key={catalogCategory} initialCategory={catalogCategory} vehicles={vehicles} savedIds={savedIds} onSave={toggleSaved} onSelect={(vehicle) => chooseVehicle(vehicle, 'details')} onTestDrive={(vehicle) => chooseVehicle(vehicle, 'test-drive')} />;
   else if (page === 'details' && selectedVehicle) content = <VehicleDetailsPage vehicle={selectedVehicle} saved={savedIds.includes(selectedVehicle.id)} onSave={() => toggleSaved(selectedVehicle.id)} onTestDrive={() => setPage('test-drive')} onInquiry={() => protectedNavigate('inquiries')} />;
   else if (page === 'test-drive' && selectedVehicle) content = <TestDrivePage vehicle={selectedVehicle} onComplete={() => protectedNavigate('inquiries')} />;
-  else if (['inquiries', 'saved', 'notifications', 'profile'].includes(page)) content = <AccountPage vehicles={vehicles} page={page} onNavigate={protectedNavigate} savedIds={savedIds} onRemoveSaved={toggleSaved} />;
+  else if (['inquiries', 'saved', 'notifications', 'profile'].includes(page)) content = <AccountPage vehicles={vehicles} page={page} onNavigate={protectedNavigate} onChoose={chooseVehicle} savedIds={savedIds} onRemoveSaved={toggleSaved} />;
   else if (page === 'help') content = <HelpPage />;
-  else content = <HomePage onNavigate={setPage} vehicles={vehicles} />;
+  else content = <HomePage onNavigate={(next) => { if (next === 'vehicles') setCatalogCategory('All'); setPage(next); }} vehicles={vehicles} onSelect={(vehicle) => chooseVehicle(vehicle, 'details')} onCategory={(category) => { setCatalogCategory(category); setPage('vehicles'); }} />;
 
   return (
     <div className="customer-portal">
-      <PortalHeader page={page} onNavigate={protectedNavigate} onSignIn={onSignIn} isCustomer={isCustomer} onLogout={onLogout} />
+      <PortalHeader initials={isCustomer ? initials : ''} page={page} onNavigate={protectedNavigate} onSignIn={onSignIn} isCustomer={isCustomer} onLogout={onLogout} />
       {isCustomer && <div className="account-shortcuts"><button onClick={() => protectedNavigate('saved')}>Saved vehicles</button><button onClick={() => protectedNavigate('notifications')}>Notifications</button><button onClick={() => protectedNavigate('profile')}>My account</button></div>}
       <main>{content}</main>
       <PortalFooter onNavigate={protectedNavigate} />
