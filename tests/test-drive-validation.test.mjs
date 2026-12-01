@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { parseTestDriveSubmission } from '../src/lib/test-drive-validation.mjs';
+import {
+  isValidTurnstileResponse,
+  parseBearerToken,
+  parseTestDriveSubmission,
+  readBoundedJson,
+  todayInManila,
+} from '../src/lib/test-drive-validation.mjs';
 
+const now = new Date('2026-12-02T03:12:41.738Z');
 const validSubmission = {
   vehicleId: '4a9a64a1-7269-4cd7-8cb9-d6b206bb3aaa',
   variant: 'Not sure yet',
-  date: '2027-01-15',
+  date: '2026-12-03',
   time: '10:00 AM',
   firstName: 'Aiko',
   lastName: 'Sato',
@@ -16,11 +24,48 @@ const validSubmission = {
 };
 
 test('accepts a complete valid test-drive submission', () => {
-  assert.deepEqual(parseTestDriveSubmission(validSubmission), validSubmission);
+  assert.deepEqual(parseTestDriveSubmission(validSubmission, now), validSubmission);
 });
 
 test('rejects invalid dates, missing consent, and oversized challenge tokens', () => {
-  assert.equal(parseTestDriveSubmission({ ...validSubmission, date: '2027-02-30' }), null);
-  assert.equal(parseTestDriveSubmission({ ...validSubmission, consent: false }), null);
-  assert.equal(parseTestDriveSubmission({ ...validSubmission, turnstileToken: 'x'.repeat(2049) }), null);
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, date: '2026-02-30' }, now), null);
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, consent: false }, now), null);
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, turnstileToken: 'x'.repeat(2049) }, now), null);
+});
+
+test('rejects past dates and elapsed time slots in Manila time', () => {
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, date: '2026-12-01' }, now), null);
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, date: todayInManila(now), time: '10:00 AM' }, now), null);
+});
+
+test('reads bounded JSON and rejects oversized request bodies', async () => {
+  const validRequest = new Request('https://example.test', {
+    method: 'POST',
+    body: JSON.stringify({ ok: true }),
+  });
+  assert.deepEqual(await readBoundedJson(validRequest), { ok: true });
+
+  const oversizedRequest = new Request('https://example.test', {
+    method: 'POST',
+    body: JSON.stringify({ payload: 'x'.repeat(20 * 1024) }),
+  });
+  await assert.rejects(readBoundedJson(oversizedRequest), RangeError);
+});
+
+test('rejects invalid bearer headers and mismatched Turnstile hosts', () => {
+  assert.deepEqual(parseBearerToken(null), { token: null, invalid: false });
+  assert.deepEqual(parseBearerToken('Bearer valid-token'), { token: 'valid-token', invalid: false });
+  assert.equal(parseBearerToken('Basic invalid-token').invalid, true);
+  assert.equal(isValidTurnstileResponse({ success: true, hostname: 'shop.example' }, 'shop.example'), true);
+  assert.equal(isValidTurnstileResponse({ success: true, hostname: 'other.example' }, 'shop.example'), false);
+  assert.equal(isValidTurnstileResponse({ success: false, hostname: 'shop.example' }, 'shop.example'), false);
+});
+
+test('fresh and upgrade schemas remove the direct customer inquiry policy', async () => {
+  const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  const hardening = await readFile(new URL('../supabase/hardening.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(schema, /create policy "own inquiries create"/i);
+  assert.match(hardening, /drop policy if exists "own inquiries create" on public\.inquiries/i);
+  assert.match(schema, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
+  assert.match(hardening, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
 });

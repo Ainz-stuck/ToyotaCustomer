@@ -3,6 +3,8 @@
 drop policy if exists "request test drive" on public.test_drives;
 revoke insert on public.test_drives from anon;
 
+drop policy if exists "own inquiries create" on public.inquiries;
+
 drop policy if exists "own messages send" on public.inquiry_messages;
 create policy "own messages send" on public.inquiry_messages for insert to authenticated
   with check (sender = 'customer' and sender_id = (select auth.uid())
@@ -14,13 +16,14 @@ create policy "own messages send" on public.inquiry_messages for insert to authe
 create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
   v_customer_id uuid := public.my_customer_id();
   v_inquiry_id uuid;
 begin
+  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
   if v_customer_id is null then raise exception 'Customer profile not found'; end if;
   if p_body is null or char_length(p_body) not between 1 and 4000 then
     raise exception 'Message must be between 1 and 4000 characters';

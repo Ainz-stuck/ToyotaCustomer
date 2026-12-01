@@ -4,6 +4,7 @@ import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'reac
 import Script from 'next/script';
 import { api, type PortalVehicle, type Profile, type Inquiry, type Notice, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME, TEST_DRIVE_SLOTS } from '../lib/config';
+import { todayInManila } from '../lib/test-drive-validation.mjs';
 
 export type CustomerPage = 'home' | 'vehicles' | 'details' | 'test-drive' | 'test-drives' | 'inquiries' | 'saved' | 'notifications' | 'profile' | 'help';
 
@@ -188,9 +189,13 @@ function TurnstileWidget({ onToken, resetSignal }: { onToken: (token: string) =>
 function TestDrivePage({ vehicle, isCustomer, onComplete }: { vehicle: PortalVehicle; isCustomer: boolean; onComplete: () => void }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const preferredDateInput = useRef<HTMLInputElement>(null);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    if (preferredDateInput.current) preferredDateInput.current.min = todayInManila();
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (api.live && !captchaToken) {
@@ -226,7 +231,7 @@ function TestDrivePage({ vehicle, isCustomer, onComplete }: { vehicle: PortalVeh
       <form onSubmit={submit} className="booking-form">
         <BookingSection number="1" title="Selected vehicle"><div className="selected-vehicle"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} compact /><div><StatusPill>{vehicle.category}</StatusPill><h3>Toyota {vehicle.model}</h3><span>Model Year {vehicle.year}</span></div></div></BookingSection>
         <BookingSection number="2" title="Vehicle variant"><div className="choice-grid">{[...vehicle.variants, 'Not sure yet'].map((variant, index) => <label key={variant}><input type="radio" name="variant" value={variant} defaultChecked={index === 0} />{variant}</label>)}</div></BookingSection>
-        <BookingSection number="3" title="Preferred schedule"><div className="portal-form-grid"><label>Preferred date<input name="date" type="date" required /></label><label>Preferred time<select name="time" required defaultValue=""><option value="" disabled>Select a time slot</option>{TEST_DRIVE_SLOTS.map((slot) => <option key={slot}>{slot}</option>)}</select></label></div></BookingSection>
+        <BookingSection number="3" title="Preferred schedule"><div className="portal-form-grid"><label>Preferred date<input ref={preferredDateInput} name="date" type="date" required /></label><label>Preferred time<select name="time" required defaultValue=""><option value="" disabled>Select a time slot</option>{TEST_DRIVE_SLOTS.map((slot) => <option key={slot}>{slot}</option>)}</select></label></div></BookingSection>
         <BookingSection number="4" title="Customer information"><div className="portal-form-grid"><label>First name<input name="firstName" required /></label><label>Last name<input name="lastName" required /></label><label>Email address<input name="email" type="email" required /></label><label>Contact number<input name="phone" required placeholder="+63 9XX XXX XXXX" /></label></div></BookingSection>
         {error && <div className="auth-alert" role="alert">{error}</div>}
         <label className="booking-consent"><input type="checkbox" required />I agree to be contacted by the dealership regarding this request.</label>

@@ -347,8 +347,6 @@ create policy "own test drives" on public.test_drives for select to authenticate
 
 -- inquiries + messages: own only
 create policy "own inquiries read"   on public.inquiries for select to authenticated using (customer_id = public.my_customer_id());
-create policy "own inquiries create" on public.inquiries for insert to authenticated
-  with check (customer_id = public.my_customer_id() and status = 'Pending');
 create policy "own messages read" on public.inquiry_messages for select to authenticated
   using (exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
 create policy "own messages send" on public.inquiry_messages for insert to authenticated
@@ -358,13 +356,14 @@ create policy "own messages send" on public.inquiry_messages for insert to authe
 create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
   v_customer_id uuid := public.my_customer_id();
   v_inquiry_id uuid;
 begin
+  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
   if v_customer_id is null then raise exception 'Customer profile not found'; end if;
   if p_body is null or char_length(p_body) not between 1 and 4000 then
     raise exception 'Message must be between 1 and 4000 characters';

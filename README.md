@@ -19,7 +19,7 @@ npm test
 5. Auth > URL Configuration: add your site URL (and http://localhost:3000) to the redirect list.
 6. Optional: set `NEXT_PUBLIC_ADMIN_URL` so the "Staff portal" link opens the admin app.
 
-Test-drive requests are written by the server only after Turnstile verification; direct browser inserts are blocked by RLS.
+Test-drive requests are written by the server only after Turnstile verification; direct browser inserts are blocked by RLS. Preferred schedules use Philippine time (UTC+8).
 
 ## Where things live
 - `src/lib/api.ts`: browser-side backend calls

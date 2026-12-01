@@ -1,7 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { TEST_DRIVE_SLOTS } from '../../../lib/config';
-import { parseTestDriveSubmission } from '../../../lib/test-drive-validation.mjs';
+import {
+  isValidTurnstileResponse,
+  parseBearerToken,
+  parseTestDriveSubmission,
+  readBoundedJson,
+} from '../../../lib/test-drive-validation.mjs';
 
 type TurnstileResponse = { success?: boolean; hostname?: string };
 
@@ -21,8 +26,9 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    body = await readBoundedJson(request);
+  } catch (error) {
+    if (error instanceof RangeError) return errorResponse('Request body is too large.', 413);
     return errorResponse('Invalid request body.', 400);
   }
   const submission = parseTestDriveSubmission(body);
@@ -49,7 +55,7 @@ export async function POST(request: Request) {
     return errorResponse('Verification is temporarily unavailable. Please try again.', 503);
   }
   if (!challengeResponse.ok) return errorResponse('Verification is temporarily unavailable. Please try again.', 503);
-  if (!challenge.success || challenge.hostname?.toLowerCase() !== new URL(request.url).hostname.toLowerCase()) {
+  if (!isValidTurnstileResponse(challenge, new URL(request.url).hostname)) {
     return errorResponse('Complete the verification and try again.', 400);
   }
 
@@ -57,15 +63,13 @@ export async function POST(request: Request) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   let customerId: string | null = null;
-  const authorization = request.headers.get('authorization');
-  if (authorization) {
-    const bearer = /^Bearer\s+(.+)$/i.exec(authorization);
-    if (!bearer) return errorResponse('Your session is invalid. Sign in again.', 401);
-
+  const authorization = parseBearerToken(request.headers.get('authorization'));
+  if (authorization.invalid) return errorResponse('Your session is invalid. Sign in again.', 401);
+  if (authorization.token) {
     const userClient = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const { data: userData, error: userError } = await userClient.auth.getUser(bearer[1]);
+    const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
     if (userError || !userData.user) return errorResponse('Your session is invalid. Sign in again.', 401);
 
     const { data: customer, error: customerError } = await service
