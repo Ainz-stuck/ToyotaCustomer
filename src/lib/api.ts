@@ -5,7 +5,19 @@ export type PortalVehicle = { id: string; model: string; category: string; year:
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
+export type TestDrive = { id: string; vehicle: string; variant: string; date: string; time: string; status: string };
 export type TestDriveInput = { vehicle: PortalVehicle; variant: string; date: string; time: string; firstName: string; lastName: string; email: string; phone: string };
+
+const vehiclePhotoUrls: Record<string, string> = {
+  fortuner: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Toyota_Fortuner%2C_Cape_Town_%28P1060077%29.jpg/1280px-Toyota_Fortuner%2C_Cape_Town_%28P1060077%29.jpg',
+  vios: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/2022_Toyota_Vios_GR-S_20221010.jpg/1280px-2022_Toyota_Vios_GR-S_20221010.jpg',
+  hilux: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/2026_Toyota_Hilux_Z.jpg/1280px-2026_Toyota_Hilux_Z.jpg',
+  'corolla cross': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/2022_Toyota_Corolla_Cross_L_FWD%2C_Front_Left%2C_11-21-2021.jpg/1280px-2022_Toyota_Corolla_Cross_L_FWD%2C_Front_Left%2C_11-21-2021.jpg',
+  innova: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/2024_Toyota_Innova_2.8_V_in_White_Pearl_Crystal_Shine%2C_front_left.jpg/1280px-2024_Toyota_Innova_2.8_V_in_White_Pearl_Crystal_Shine%2C_front_left.jpg',
+  raize: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/2021_Toyota_Raize_1.0T_G_%28Indonesia%29_front_view.jpg/1280px-2021_Toyota_Raize_1.0T_G_%28Indonesia%29_front_view.jpg',
+};
+const vehiclePhotoFor = (model: string) =>
+  vehiclePhotoUrls[model.trim().toLowerCase().replace(/^toyota\s+/, '')] ?? null;
 
 // ---- Supabase client: only created when both keys are filled in .env.local ----
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,7 +33,7 @@ const mockVehicles: PortalVehicle[] = ([
   { id: '4', model: 'Corolla Cross', category: 'SUV', year: 2026, seats: '5', availability: 'For Reservation', summary: 'Confident crossover comfort with hybrid efficiency.' },
   { id: '5', model: 'Innova', category: 'MPV', year: 2026, seats: '7', availability: 'Available', summary: 'Flexible space for families and passengers.' },
   { id: '6', model: 'Raize', category: 'SUV', year: 2026, seats: '5', availability: 'Available', summary: 'A compact SUV made for life in the city.' },
-] as Omit<PortalVehicle, 'imageUrl' | 'variants'>[]).map((v) => ({ ...v, imageUrl: null, variants: [] }));
+] as Omit<PortalVehicle, 'imageUrl' | 'variants'>[]).map((v) => ({ ...v, imageUrl: vehiclePhotoFor(v.model), variants: [] }));
 const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
@@ -58,22 +70,67 @@ export const api = {
     mem.set('profile', { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, street: '', city: '', province: '' });
   },
   async signOut() { if (sb) await sb.auth.signOut(); else localStorage.removeItem('mock:session'); },
-  async requestPasswordReset(email: string) { if (sb) fail((await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })).error); },
+  async requestPasswordReset(email: string): Promise<boolean> {
+    if (!sb) return false;
+    fail((await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })).error);
+    return true;
+  },
   async updatePassword(password: string) { if (sb) fail((await sb.auth.updateUser({ password })).error); },
 
   // ----- vehicles (public) -----
   async listVehicles(): Promise<PortalVehicle[]> {
     if (!sb) return mockVehicles;
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);
-    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url ?? null, variants: Array.isArray(v.variants) ? v.variants : [] }));
+    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants: Array.isArray(v.variants) ? v.variants : [] }));
   },
 
-  // ----- test drive (guests allowed; do NOT add .select() to the anon insert) -----
-  async submitTestDrive(t: TestDriveInput) {
-    if (!sb) { mem.set('testdrives', [...mem.get<unknown[]>('testdrives', []), t]); return; }
-    const { data: u } = await sb.auth.getUser();
-    const customer_id = u.user ? await myCustomerId().catch(() => null) : null;
-    fail((await sb.from('test_drives').insert({ customer_id, vehicle_id: t.vehicle.id, customer_name: `${t.firstName} ${t.lastName}`.trim(), vehicle_name: t.vehicle.model, variant: t.variant, preferred_date: t.date, preferred_time: t.time, email: t.email, phone: t.phone, consent: true })).error);
+  // ----- test drives -----
+  async submitTestDrive(t: TestDriveInput, turnstileToken: string) {
+    if (!sb) {
+      const drives = mem.get<TestDrive[]>('testdrives', []);
+      mem.set('testdrives', [{ id: String(Date.now()), vehicle: t.vehicle.model, variant: t.variant, date: t.date, time: t.time, status: 'Scheduled' }, ...drives]);
+      return;
+    }
+    const { data: session, error: sessionError } = await sb.auth.getSession();
+    fail(sessionError);
+    const response = await fetch('/api/test-drive', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}),
+      },
+      body: JSON.stringify({
+        vehicleId: t.vehicle.id,
+        variant: t.variant,
+        date: t.date,
+        time: t.time,
+        firstName: t.firstName,
+        lastName: t.lastName,
+        email: t.email,
+        phone: t.phone,
+        consent: true,
+        turnstileToken,
+      }),
+    });
+    let result: { error?: string };
+    try { result = await response.json() as { error?: string }; }
+    catch { throw new Error('The test-drive service returned an invalid response.'); }
+    if (!response.ok) throw new Error(result.error ?? 'Could not save your test-drive request.');
+  },
+  async listTestDrives(): Promise<TestDrive[]> {
+    if (!sb) return mem.get<TestDrive[]>('testdrives', []);
+    const { data, error } = await sb.from('test_drives')
+      .select('id, vehicle_name, variant, preferred_date, preferred_time, status')
+      .order('created_at', { ascending: false });
+    fail(error);
+    return (data ?? []).map((drive) => ({
+      id: drive.id,
+      vehicle: drive.vehicle_name,
+      variant: drive.variant ?? '',
+      date: drive.preferred_date ?? '',
+      time: drive.preferred_time ?? '',
+      status: drive.status,
+    }));
   },
 
   // ----- saved vehicles -----
@@ -115,8 +172,18 @@ export const api = {
     return (data ?? []).map((i) => ({ id: i.id, reference: i.reference, title: i.subject ?? 'General inquiry', status: i.status, updated: day(i.updated_at) }));
   },
   async createInquiry(vehicleId: string | null, subject: string, message: string) {
-    if (!sb) { mem.set('inquiries', [{ id: String(Date.now()), reference: 'INQ-DEMO-' + Date.now().toString().slice(-5), title: subject, status: 'Pending', updated: day(new Date().toISOString()) }, ...mem.get<Inquiry[]>('inquiries', [])]); return; }
-    const { data, error } = await sb.from('inquiries').insert({ customer_id: await myCustomerId(), vehicle_id: vehicleId, subject }).select('id').single(); fail(error);
-    fail((await sb.from('inquiry_messages').insert({ inquiry_id: data!.id, sender: 'customer', body: message })).error);
+    if (!message.trim() || message.length > 4000) throw new Error('Message must be between 1 and 4000 characters.');
+    if (!sb) {
+      const now = Date.now();
+      const inquiries = mem.get<(Inquiry & { message?: string })[]>('inquiries', []);
+      mem.set('inquiries', [{ id: String(now), reference: `INQ-DEMO-${String(now).slice(-5)}`, title: subject, message, status: 'Pending', updated: day(new Date(now).toISOString()) }, ...inquiries]);
+      return;
+    }
+    const { error } = await sb.rpc('create_customer_inquiry', {
+      p_vehicle_id: vehicleId,
+      p_subject: subject,
+      p_body: message,
+    });
+    fail(error);
   },
 };

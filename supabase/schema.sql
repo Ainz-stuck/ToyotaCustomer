@@ -341,10 +341,7 @@ create policy "own profile read"   on public.customers for select to authenticat
 create policy "own profile update" on public.customers for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- test drives: guests and customers can request; customers can see their own
-create policy "request test drive" on public.test_drives for insert to anon, authenticated
-  with check (status = 'Scheduled' and advisor_name is null and consent is true
-              and (customer_id is null or customer_id = public.my_customer_id()));
+-- Test-drive requests are written only by the server after CAPTCHA verification.
 create policy "own test drives" on public.test_drives for select to authenticated
   using (customer_id = public.my_customer_id());
 
@@ -355,7 +352,34 @@ create policy "own inquiries create" on public.inquiries for insert to authentic
 create policy "own messages read" on public.inquiry_messages for select to authenticated
   using (exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
 create policy "own messages send" on public.inquiry_messages for insert to authenticated
-  with check (sender = 'customer' and exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
+  with check (sender = 'customer' and sender_id = (select auth.uid())
+              and exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
+
+create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_customer_id uuid := public.my_customer_id();
+  v_inquiry_id uuid;
+begin
+  if v_customer_id is null then raise exception 'Customer profile not found'; end if;
+  if p_body is null or char_length(p_body) not between 1 and 4000 then
+    raise exception 'Message must be between 1 and 4000 characters';
+  end if;
+
+  insert into public.inquiries (customer_id, vehicle_id, subject)
+  values (v_customer_id, p_vehicle_id, p_subject)
+  returning id into v_inquiry_id;
+
+  insert into public.inquiry_messages (inquiry_id, sender, sender_id, body)
+  values (v_inquiry_id, 'customer', (select auth.uid()), p_body);
+
+  return v_inquiry_id;
+end
+$$;
 
 -- saved vehicles + notifications: own only
 create policy "own saved" on public.saved_vehicles for all to authenticated
@@ -369,11 +393,13 @@ create policy "own notifications update" on public.notifications for update to a
 -- =====================================================================
 grant usage on schema public to anon, authenticated;
 grant select on public.public_vehicles to anon, authenticated;
-grant insert on public.test_drives to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+revoke insert on public.test_drives from anon;
 revoke all on public.activity_log from authenticated;
 grant select on public.activity_log to authenticated;
 grant usage on sequence public.inquiry_seq to authenticated;
+revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon;
+grant execute on function public.create_customer_inquiry(uuid, text, text) to authenticated;
 
 -- =====================================================================
 -- Realtime + vehicle photo storage
@@ -406,8 +432,8 @@ insert into public.vehicles (model, year, category, seats, status, summary) valu
 --      values ('Your Name', 'you@example.com', 'Owner', 'admin');
 --    Re-save the user (or confirm the email again) so the link trigger fires,
 --    or set staff.user_id / status = 'Active' by hand once.
--- 3. Guest test-drive requests are open to anyone (the Figma doesn't gate them).
---    Anonymous inserts can't use .select() / "returning". Add a captcha or an
---    Edge Function with rate limiting before going live to avoid spam.
--- 4. Never put the service_role key in either front end.
+-- 3. Test-drive requests go through the Next.js server route, which validates
+--    Cloudflare Turnstile before writing with the server-only service role key.
+-- 4. For an existing project, run supabase/hardening.sql before deploying code.
+-- 5. Never expose the service_role key to the browser.
 -- =====================================================================

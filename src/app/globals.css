@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
 :root {
@@ -312,6 +312,143 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
 .help-categories { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin: 30px 0 60px; }.help-categories article { border: 1px solid #e4e4e2; padding: 24px; }.help-categories article > span { color: var(--red); font-weight: 700; }.help-categories h3 { font-size: 14px; }.help-categories p { color: #777; font-size: 10px; line-height: 1.6; }
 .faq-section { max-width: 850px; margin: auto; }.faq-section h2 { font-size: 28px; }.faq-section article { border-bottom: 1px solid #ddd; }.faq-section article button { display: flex; width: 100%; justify-content: space-between; border: 0; background: none; padding: 18px 0; font-size: 12px; font-weight: 700; text-align: left; }.faq-section article p { margin: 0 0 20px; color: #666; font-size: 11px; line-height: 1.7; }
 
+/* Customer portal visual system */
+.customer-portal {
+  --paper: #f7f6f2;
+  --paper-deep: #ebe9e2;
+  --text: #20201f;
+  --quiet: #77766f;
+  background: var(--paper);
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+.portal-header {
+  position: sticky;
+  top: 18px;
+  z-index: 35;
+  width: min(1180px, calc(100% - 48px));
+  height: 66px;
+  margin: 18px auto -84px;
+  border: 1px solid rgba(32,32,31,.1);
+  border-radius: 999px;
+  background: rgba(253,252,248,.86);
+  box-shadow: 0 18px 50px rgba(37,34,27,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  backdrop-filter: blur(18px);
+  padding: 0 12px 0 22px;
+}
+.portal-logo strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; letter-spacing: .18em; }
+.portal-logo > span { width: 29px; height: 21px; border-width: 1px; font-size: 9px; }
+.portal-brand-button small { border-color: rgba(32,32,31,.13); color: var(--quiet); letter-spacing: .12em; }
+.portal-header nav { gap: 2px; }
+.portal-header nav button { border-radius: 999px; padding: 0 15px; color: var(--quiet); transition: transform 650ms cubic-bezier(.32,.72,0,1), color 650ms cubic-bezier(.32,.72,0,1), background 650ms cubic-bezier(.32,.72,0,1); }
+.portal-header nav button:hover { transform: translateY(-1px); background: rgba(32,32,31,.06); color: var(--text); }
+.portal-header nav button.active { background: var(--text); color: white; }
+.portal-header nav button.active::after { display: none; }
+.portal-account-actions .primary-button { min-height: 40px; border: 0; border-radius: 999px; background: var(--text); padding: 0 18px; }
+.portal-account-actions .primary-button:hover { background: #3a3936; }
+.portal-account { background: var(--text); }
+.account-shortcuts { border: 0; background: transparent; padding: 106px max(4vw, 24px) 0; }
+.account-shortcuts button { color: var(--quiet); transition: transform 650ms cubic-bezier(.32,.72,0,1), color 650ms cubic-bezier(.32,.72,0,1); }
+.account-shortcuts button:hover { transform: translateY(-1px); color: var(--text); }
+.portal-hero {
+  min-height: 850px;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  background: var(--paper);
+  padding: 170px max(7vw, 36px) 110px;
+}
+.portal-hero h1, .portal-page-heading h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; }
+.portal-hero h1 { max-width: 650px; font-size: clamp(54px, 7.2vw, 108px); line-height: .91; letter-spacing: -.08em; }
+.eyebrow { border-radius: 999px; background: rgba(229,0,34,.08); padding: 7px 12px; width: max-content; color: var(--red); font-size: 9px; letter-spacing: .18em; }
+.portal-hero > div:first-child > span { max-width: 440px; color: var(--quiet); line-height: 1.9; }
+.portal-hero > div:first-child > div { gap: 14px; margin-top: 36px; }
+.primary-button, .secondary-button { min-height: 48px; border-radius: 999px; padding: 0 20px; transition: transform 700ms cubic-bezier(.32,.72,0,1), background 700ms cubic-bezier(.32,.72,0,1), color 700ms cubic-bezier(.32,.72,0,1); }
+.primary-button:hover, .secondary-button:hover { transform: translateY(-3px); }
+.primary-button { border: 0; background: var(--text); }
+.primary-button:hover { background: var(--red); }
+.secondary-button { border-color: rgba(32,32,31,.14); background: rgba(255,255,255,.5); }
+.hero-vehicle {
+  min-height: 540px;
+  border-radius: 3rem;
+  background: radial-gradient(circle at 70% 20%, rgba(229,0,34,.35), transparent 30%), linear-gradient(145deg, #343431, #141413);
+  box-shadow: 0 28px 80px rgba(34,31,25,.2), inset 0 1px 0 rgba(255,255,255,.16);
+  transform: rotate(2deg);
+}
+.hero-vehicle::after { position: absolute; inset: 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 2.5rem; content: ''; pointer-events: none; }
+.hero-vehicle.has-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-vehicle.has-image::before { inset: 0; height: auto; border: 0; border-radius: 0; background: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.04) 85%); box-shadow: none; transform: none; }
+.hero-vehicle.has-image span, .hero-vehicle.has-image b { text-shadow: 0 2px 18px rgba(0,0,0,.65); }
+.hero-vehicle span { letter-spacing: .35em; }
+.hero-vehicle b { font-size: clamp(44px, 8vw, 110px); letter-spacing: -.08em; }
+.portal-section, .portal-page { width: min(1240px, calc(100% - 72px)); padding: 140px 0; }
+.portal-section-heading { margin-bottom: 48px; }
+.portal-section-heading h2, .category-section h2, .experience-banner h2 { font-size: clamp(34px, 4.5vw, 62px); letter-spacing: -.07em; }
+.portal-section-heading button, .featured-card > button { border-radius: 999px; padding: 11px 15px; background: rgba(32,32,31,.06); color: var(--text); transition: transform 650ms cubic-bezier(.32,.72,0,1), background 650ms cubic-bezier(.32,.72,0,1); }
+.portal-section-heading button:hover, .featured-card > button:hover { transform: translateY(-2px); background: rgba(229,0,34,.1); }
+.featured-grid, .catalog-grid { gap: 24px; }
+.featured-card, .portal-vehicle-card {
+  overflow: hidden;
+  border: 1px solid rgba(32,32,31,.09);
+  border-radius: 2rem;
+  background: rgba(255,255,255,.66);
+  box-shadow: 0 20px 60px rgba(37,34,27,.06), inset 0 1px 0 rgba(255,255,255,.9);
+  padding: 8px 24px 24px;
+  transition: transform 800ms cubic-bezier(.32,.72,0,1), box-shadow 800ms cubic-bezier(.32,.72,0,1);
+}
+.featured-card:hover, .portal-vehicle-card:hover { transform: translateY(-8px); box-shadow: 0 30px 70px rgba(37,34,27,.12), inset 0 1px 0 rgba(255,255,255,.9); }
+.featured-card .vehicle-visual, .portal-vehicle-card .vehicle-visual { margin: 0 -16px 24px; border-radius: 1.5rem; }
+.vehicle-visual { height: 260px; background: linear-gradient(135deg, #e6e4dc, #cac8c0); }
+.vehicle-visual::before { bottom: 28%; background: #292927; box-shadow: inset 0 -17px 0 #b50d23; }
+.category-section { padding: 150px max(7vw, 36px); background: #20201f; }
+.category-section > div { overflow: hidden; border: 1px solid rgba(255,255,255,.14); border-radius: 2rem; }
+.category-section button { min-height: 190px; border-color: rgba(255,255,255,.14); padding: 34px; transition: transform 700ms cubic-bezier(.32,.72,0,1), background 700ms cubic-bezier(.32,.72,0,1); }
+.category-section button:hover { transform: translateY(-4px); background: rgba(255,255,255,.07); }
+.experience-banner { background: var(--paper-deep); }
+.experience-art { min-height: 540px; background: radial-gradient(circle at 65% 35%, rgba(229,0,34,.4), transparent 32%), linear-gradient(145deg, #353531, #161615); }
+.experience-banner > div:last-child { padding: 80px max(7vw,36px); }
+.portal-footer { gap: 90px; background: #20201f; padding: 100px max(7vw,36px) 120px; }
+.portal-photo-credits { grid-column: 1 / -1; margin: 0; border-top: 1px solid #343437; padding-top: 16px; color: #77777c; font-size: 9px; line-height: 1.8; }
+.portal-photo-credits a { color: #b7b7ba; text-decoration: underline; text-underline-offset: 3px; transition: color 650ms cubic-bezier(.32,.72,0,1); }
+.portal-photo-credits a:hover { color: white; }
+.portal-footer button { transition: color 650ms cubic-bezier(.32,.72,0,1), transform 650ms cubic-bezier(.32,.72,0,1); }
+.portal-footer button:hover { transform: translateX(4px); color: white; }
+.staff-portal-link { border: 0; border-radius: 999px; background: #20201f; box-shadow: 0 12px 30px rgba(20,20,18,.16); }
+.portal-page-heading { margin-bottom: 54px; }
+.portal-page-heading h1 { font-size: clamp(44px, 6vw, 82px); }
+.catalog-toolbar, .booking-section, .profile-layout aside, .profile-form, .detail-content article, .notification-list, .inquiry-list { border-color: rgba(32,32,31,.1); border-radius: 1.5rem; background: rgba(255,255,255,.58); box-shadow: 0 18px 50px rgba(37,34,27,.05), inset 0 1px 0 rgba(255,255,255,.9); }
+.catalog-toolbar { padding: 24px; }
+.portal-vehicle-card { padding: 8px 20px 22px; }
+.portal-status { border-radius: 999px; }
+.booking-section, .profile-form { padding: 32px; }
+.help-hero { border-radius: 2rem; background: #20201f; padding: 100px 40px; }
+.help-hero input { border-radius: 999px; }
+.portal-page, .portal-section, .featured-card, .portal-vehicle-card, .category-section, .experience-banner { animation: portal-rise 900ms cubic-bezier(.32,.72,0,1) both; }
+@keyframes portal-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+.portal-menu { position: relative; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(32,32,31,.07); }
+.portal-menu span { position: absolute; left: 12px; width: 16px; height: 1px; background: var(--text); transition: transform 650ms cubic-bezier(.32,.72,0,1), opacity 650ms cubic-bezier(.32,.72,0,1); }
+.portal-menu span:nth-child(1) { transform: translateY(-5px); }.portal-menu span:nth-child(3) { transform: translateY(5px); }
+.portal-menu.is-open span:nth-child(1) { transform: rotate(45deg); }.portal-menu.is-open span:nth-child(2) { opacity: 0; }.portal-menu.is-open span:nth-child(3) { transform: rotate(-45deg); }
+
+@media (max-width: 760px) {
+  .portal-header { top: 10px; width: calc(100% - 24px); margin: 10px auto -76px; padding: 0 9px 0 15px; }
+  .portal-header nav { top: 58px; border: 1px solid rgba(32,32,31,.1); border-radius: 1.5rem; background: rgba(253,252,248,.96); box-shadow: 0 20px 50px rgba(37,34,27,.12); padding: 10px; }
+  .account-shortcuts { padding-top: 98px; }
+  .portal-hero { min-height: auto; grid-template-columns: 1fr; padding: 150px 24px 80px; }
+  .portal-hero h1 { font-size: clamp(50px, 16vw, 78px); }
+  .hero-vehicle { min-height: 330px; margin-top: 54px; transform: none; }
+  .portal-section, .portal-page { width: calc(100% - 32px); padding: 96px 0; }
+  .featured-grid, .catalog-grid { grid-template-columns: 1fr; gap: 24px; }
+  .category-section { padding: 100px 16px; }
+  .category-section > div { grid-template-columns: 1fr; }
+  .category-section button { min-height: 140px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.14); }
+  .experience-banner { grid-template-columns: 1fr; }
+  .experience-art { min-height: 320px; }
+  .portal-footer { gap: 40px; padding: 80px 24px 110px; }
+  .portal-page-heading h1 { font-size: clamp(44px, 14vw, 68px); }
+  .portal-section-heading { align-items: flex-start; flex-direction: column; }
+  .detail-hero { gap: 30px; }
+  .help-hero { padding: 70px 20px; }
+}
+
 @media (max-width: 980px) {
   .metrics-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: 1fr; }
@@ -342,10 +479,11 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .portal-header nav button.active::after { display: none; }
   .portal-account-actions { margin-left: auto; }
   .portal-menu { display: block; }
-  .portal-hero { grid-template-columns: 1fr; padding: 60px 24px 24px; }
-  .portal-hero h1 { font-size: 48px; }
+  .portal-hero { min-height: auto; grid-template-columns: 1fr; padding: 150px 24px 80px; }
+  .portal-hero h1 { font-size: clamp(50px, 16vw, 78px); }
   .hero-vehicle { min-height: 320px; margin-top: 45px; }
-  .portal-section, .portal-page { width: min(100% - 36px, 1320px); padding: 60px 0; }
+  .portal-section, .portal-page { width: calc(100% - 32px); padding: 96px 0; }
+  .category-section > div { grid-template-columns: 1fr; }
   .experience-banner { grid-template-columns: 1fr; }.experience-art { min-height: 300px; }
   .portal-footer { grid-template-columns: 1fr 1fr; }.portal-footer > div:first-child { grid-column: 1 / -1; }
   .detail-hero { grid-template-columns: 1fr; }.detail-hero > .vehicle-visual { height: 350px; }
@@ -395,4 +533,12 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .profile-layout aside { grid-template-columns: 1fr; }
   .help-hero { padding: 50px 20px; }.help-hero h1 { font-size: 36px; }
   .booking-submit { width: 100%; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

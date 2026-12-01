@@ -189,13 +189,26 @@ function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =
 
 function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
   const email = window.sessionStorage.getItem('toyota-recovery-email') || 'your work email';
-  const [resent, setResent] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  async function resend() {
+    setError('');
+    setMessage('');
+    try {
+      const sent = await api.requestPasswordReset(email);
+      setMessage(sent ? 'Email sent again.' : 'Email delivery is disabled in demo mode.');
+    } catch (reason) {
+      setError((reason as Error).message);
+    }
+  }
   return (
     <div className="auth-message">
       <span className="auth-message-icon">✓</span>
-      <div className="auth-heading"><p className="eyebrow">Check your inbox</p><h2>Reset link sent</h2><span>We sent password reset instructions to <strong>{email}</strong>.</span></div>
+      <div className="auth-heading"><p className="eyebrow">{api.live ? 'Check your inbox' : 'Demo mode'}</p><h2>{api.live ? 'Reset link sent' : 'Demo reset ready'}</h2><span>{api.live ? <>We sent password reset instructions to <strong>{email}</strong>.</> : 'Email delivery is disabled. Use the demo reset link below.'}</span></div>
       {!api.live && <button className="primary-button auth-submit" onClick={() => onChangeView('reset-password')}>Open demo reset link</button>}
-      <button className="auth-back" onClick={() => setResent(true)}>{resent ? 'Email sent again' : 'Resend email'}</button>
+      {message && <p role="status">{message}</p>}
+      {error && <div className="auth-alert" role="alert">{error}</div>}
+      <button className="auth-back" onClick={resend}>Resend email</button>
       <button className="auth-link" onClick={() => onChangeView('sign-in')}>Return to sign in</button>
     </div>
   );

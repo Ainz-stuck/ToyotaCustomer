@@ -2,26 +2,30 @@
 
 Built from the Figma export. Works in two modes with no code changes:
 
-- **Placeholder mode** (default): no keys set. Vehicles, login, bookings, saved items, etc. use fake data kept in the browser.
-- **Live mode**: copy `.env.example` to `.env.local`, fill in the two Supabase values, restart. Everything connects automatically.
+- **Placeholder mode** (default): no keys set. Vehicles, login, bookings, saved items, and inquiries use demo data kept in the browser. No real email is sent.
+- **Live mode**: copy `.env.example` to `.env.local`, fill in the Supabase, server-only, and Turnstile values, then restart.
 
 ```bash
 npm install
 npm run dev
+npm test
 ```
 
 ## Plug in Supabase
-1. Run `supabase/schema.sql` in the Supabase SQL Editor (keep "Confirm email" enabled in Auth).
-2. Project Settings > API: copy the Project URL and the anon public key into `.env.local`.
-3. Auth > URL Configuration: add your site URL (and http://localhost:3000) to the redirect list.
-4. Optional: set `NEXT_PUBLIC_ADMIN_URL` so the "Staff portal" link opens the admin app.
+1. For a fresh project, run `supabase/schema.sql` in the SQL Editor. For a project using the earlier schema, run `supabase/hardening.sql` instead. Keep "Confirm email" enabled in Auth.
+2. Project Settings > API: copy the Project URL and anon public key into `.env.local`.
+3. Keep the service role key server-only in `SUPABASE_SERVICE_ROLE_KEY`. It is used by the test-drive endpoint and must never use a `NEXT_PUBLIC_` name.
+4. Configure a Cloudflare Turnstile widget for your site and add its site and secret keys to `.env.local`.
+5. Auth > URL Configuration: add your site URL (and http://localhost:3000) to the redirect list.
+6. Optional: set `NEXT_PUBLIC_ADMIN_URL` so the "Staff portal" link opens the admin app.
 
-Never put the service_role key in this project.
+Test-drive requests are written by the server only after Turnstile verification; direct browser inserts are blocked by RLS.
 
 ## Where things live
-- `src/lib/api.ts`: every backend call (the only file that talks to Supabase)
+- `src/lib/api.ts`: browser-side backend calls
+- `src/app/api/test-drive/route.ts`: server-side CAPTCHA validation and test-drive writes
 - `src/components/CustomerApp.tsx`: session handling and password-recovery redirect
 - `src/components/CustomerPortal.tsx`, `AuthFlow.tsx`: the Figma screens
 
 ## Not built yet
-Inquiry conversation view (replies), mark-notification-as-read, vehicle photos, "remember me", test-drive form prefill from profile.
+Inquiry conversation view (replies), mark-notification-as-read, "remember me", and test-drive form prefill from profile.
