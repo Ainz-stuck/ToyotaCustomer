@@ -161,6 +161,57 @@ create table public.test_drives (
   updated_at     timestamptz not null default now()
 );
 
+-- ---------- private test-drive rate limits ----------
+create table public.test_drive_rate_limits (
+  identifier_type text not null check (identifier_type in ('email','ip')),
+  identifier_hash text not null check (identifier_hash ~ '^[0-9a-f]{64}$'),
+  window_start    timestamptz not null,
+  request_count   integer not null check (request_count > 0),
+  primary key (identifier_type, identifier_hash, window_start)
+);
+alter table public.test_drive_rate_limits enable row level security;
+
+create or replace function public.consume_test_drive_rate_limit(p_email_hash text, p_ip_hash text)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_window_start timestamptz := date_bin(
+    interval '15 minutes',
+    statement_timestamp(),
+    timestamptz '2000-01-01 00:00:00+00'
+  );
+  v_email_count integer;
+  v_ip_count integer;
+begin
+  if p_email_hash is null or p_email_hash !~ '^[0-9a-f]{64}$'
+     or p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid test-drive rate-limit identifier' using errcode = '22023';
+  end if;
+
+  delete from public.test_drive_rate_limits
+  where window_start < v_window_start - interval '1 day';
+
+  insert into public.test_drive_rate_limits as limits
+    (identifier_type, identifier_hash, window_start, request_count)
+  values ('email', p_email_hash, v_window_start, 1)
+  on conflict (identifier_type, identifier_hash, window_start)
+  do update set request_count = least(limits.request_count + 1, 4)
+  returning request_count into v_email_count;
+
+  insert into public.test_drive_rate_limits as limits
+    (identifier_type, identifier_hash, window_start, request_count)
+  values ('ip', p_ip_hash, v_window_start, 1)
+  on conflict (identifier_type, identifier_hash, window_start)
+  do update set request_count = least(limits.request_count + 1, 11)
+  returning request_count into v_ip_count;
+
+  return v_email_count <= 3 and v_ip_count <= 10;
+end
+$$;
+
 -- ---------- inquiries (customer <-> dealership conversations) ----------
 create sequence public.inquiry_seq;
 create table public.inquiries (
@@ -410,7 +461,11 @@ grant select, insert, update, delete on all tables in schema public to authentic
 revoke insert on public.test_drives from anon;
 revoke all on public.activity_log from authenticated;
 grant select on public.activity_log to authenticated;
+revoke all on table public.test_drive_rate_limits from public, anon, authenticated;
+grant all on table public.test_drive_rate_limits to service_role;
 grant usage on sequence public.inquiry_seq to authenticated;
+revoke all on function public.consume_test_drive_rate_limit(text, text) from public, anon, authenticated;
+grant execute on function public.consume_test_drive_rate_limit(text, text) to service_role;
 revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon;
 grant execute on function public.create_customer_inquiry(uuid, text, text) to authenticated;
 revoke all on function public.is_staff() from public, anon, authenticated;

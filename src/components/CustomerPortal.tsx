@@ -351,7 +351,7 @@ function HelpPage() {
   return <div className="portal-page"><section className="help-hero"><p className="eyebrow">Customer assistance center</p><h1>How can we help you?</h1><label><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for help, questions, or topics..." /></label></section><div className="help-categories">{['Account & Profile', 'Vehicle Inquiries', 'Test Drives', 'Vehicle Information'].map((item) => <article key={item}><span>T</span><h3>{item}</h3><p>Find information and step-by-step assistance.</p></article>)}</div><section className="faq-section"><h2>Frequently asked questions</h2>{faqs.map(([question, answer], index) => <article key={question}><button onClick={() => setOpen(open === index ? -1 : index)}>{question}<span>{open === index ? '−' : '+'}</span></button>{open === index && <p>{answer}</p>}</article>)}</section></div>;
 }
 
-export function CustomerPortal({ isCustomer, onSignIn, onStaffPortal, onLogout }: { isCustomer: boolean; onSignIn: () => void; onStaffPortal: () => void; onLogout: () => void }) {
+export function CustomerPortal({ isCustomer, logoutError, onSignIn, onStaffPortal, onLogout }: { isCustomer: boolean; logoutError: string; onSignIn: () => void; onStaffPortal: () => void; onLogout: () => void }) {
   const [page, setPage] = useState<CustomerPage>('home');
   const [vehicles, setVehicles] = useState<PortalVehicle[]>([]);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
@@ -416,6 +416,7 @@ export function CustomerPortal({ isCustomer, onSignIn, onStaffPortal, onLogout }
       <PortalHeader initials={isCustomer ? initials : ''} page={page} onNavigate={protectedNavigate} onSignIn={onSignIn} isCustomer={isCustomer} onLogout={onLogout} />
       {isCustomer && <div className="account-shortcuts"><button onClick={() => protectedNavigate('saved')}>Saved vehicles</button><button onClick={() => protectedNavigate('notifications')}>Notifications</button><button onClick={() => protectedNavigate('profile')}>My account</button></div>}
       <main>
+        {logoutError && <p className="portal-page" role="alert">{logoutError}</p>}
         {isCustomer && identityError && <p className="portal-page" role="alert">Could not load your account summary: {identityError}</p>}
         {actionError && <p className="portal-page" role="alert">Could not update saved vehicle: {actionError}</p>}
         {content}

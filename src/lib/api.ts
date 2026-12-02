@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { normalizeInquirySubject } from './inquiry-validation.mjs';
+import { getSupabaseConfig } from './supabase-config.mjs';
 
 // ---- Types the UI uses ----
 export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; price: number | null; catalogSource: 'zigwheels' | 'toyota' | null; specSource: 'zigwheels' | 'toyota' | null; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
@@ -53,7 +54,8 @@ const vehiclePhotoFor = (model: string) =>
 // ---- Supabase client: only created when both keys are filled in .env.local ----
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const sb: SupabaseClient | null = url && key ? createClient(url, key) : null;
+const supabaseConfig = getSupabaseConfig(url, key);
+const sb: SupabaseClient | null = supabaseConfig ? createClient(supabaseConfig.url, supabaseConfig.key) : null;
 export const live = sb !== null; // true = real backend, false = placeholder data
 
 // ---- Placeholder data (used only while live === false) ----
@@ -146,7 +148,10 @@ export const api = {
     }
     mem.set('profile', { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, street: '', city: '', province: '' });
   },
-  async signOut() { if (sb) await sb.auth.signOut(); else localStorage.removeItem('mock:session'); },
+  async signOut() {
+    if (sb) fail((await sb.auth.signOut({ scope: 'local' })).error);
+    else localStorage.removeItem('mock:session');
+  },
   async requestPasswordReset(email: string): Promise<boolean> {
     if (!sb) return false;
     fail((await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })).error);

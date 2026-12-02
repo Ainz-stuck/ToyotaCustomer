@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 export type AuthView = 'sign-in' | 'create-account' | 'account-created' | 'forgot-password' | 'check-email' | 'reset-password' | 'password-updated';
 
 type AuthFlowProps = {
-  onAuthenticated: (email: string, remember: boolean) => void;
+  onAuthenticated: (email: string) => void;
   portal?: 'customer' | 'staff';
   onBack?: () => void;
   initialView?: AuthView;
@@ -83,8 +83,6 @@ function SignInForm({ onAuthenticated, onChangeView, portal = 'customer' }: Auth
     const data = new FormData(event.currentTarget);
     const email = String(data.get('email')).trim();
     const password = String(data.get('password'));
-    const remember = data.get('remember') === 'on';
-
     if (!email.includes('@')) {
       setError('Enter a valid work email address.');
       return;
@@ -93,7 +91,7 @@ function SignInForm({ onAuthenticated, onChangeView, portal = 'customer' }: Auth
       setError('Your password must contain at least 6 characters.');
       return;
     }
-    api.signIn(email, password).then(() => onAuthenticated(email, remember)).catch((e: Error) => setError(e.message));
+    api.signIn(email, password).then(() => onAuthenticated(email)).catch((e: Error) => setError(e.message));
   }
 
   return (
@@ -113,7 +111,6 @@ function SignInForm({ onAuthenticated, onChangeView, portal = 'customer' }: Auth
           </span>
         </label>
         <div className="auth-form-options">
-          <label className="checkbox-label"><input name="remember" type="checkbox" />Remember me</label>
           <button type="button" className="auth-link" onClick={() => onChangeView('forgot-password')}>Forgot password?</button>
         </div>
         <button className="primary-button auth-submit" type="submit">Sign in</button>

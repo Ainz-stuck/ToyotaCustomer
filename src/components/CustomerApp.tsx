@@ -9,23 +9,35 @@ export default function CustomerApp() {
   const [email, setEmail] = useState<string | null>(null);
   const [view, setView] = useState<'portal' | 'auth'>('portal');
   const [authStart, setAuthStart] = useState<AuthView>('sign-in');
+  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     api.getSession().then((s) => { setEmail(s?.email ?? null); setReady(true); });
     return api.onAuthChange((event, mail) => {
       setEmail(mail);
+      setLogoutError('');
       if (event === 'PASSWORD_RECOVERY') { setAuthStart('reset-password'); setView('auth'); }
     });
   }, []);
 
   if (!ready) return null;
-  if (view === 'auth') return <AuthFlow initialView={authStart} onBack={() => setView('portal')} onAuthenticated={(mail) => { setEmail(mail); setView('portal'); }} />;
+  if (view === 'auth') return <AuthFlow initialView={authStart} onBack={() => setView('portal')} onAuthenticated={(mail) => { setEmail(mail); setLogoutError(''); setView('portal'); }} />;
   return (
     <CustomerPortal
       isCustomer={!!email}
+      logoutError={logoutError}
       onSignIn={() => { setAuthStart('sign-in'); setView('auth'); }}
       onStaffPortal={() => { const u = process.env.NEXT_PUBLIC_ADMIN_URL; if (u) window.location.href = u; }}
-      onLogout={() => { api.signOut().then(() => setEmail(null)); }}
+      onLogout={async () => {
+        setLogoutError('');
+        try {
+          await api.signOut();
+          setEmail(null);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Unknown error';
+          setLogoutError(`Logout could not be confirmed: ${message}`);
+        }
+      }}
     />
   );
 }

@@ -1,6 +1,6 @@
 begin;
 
-select plan(22);
+select plan(41);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -60,6 +60,26 @@ select ok(
 select ok(
   not has_function_privilege('anon', 'public.create_customer_inquiry(uuid,text,text)', 'EXECUTE'),
   'anonymous users cannot call the inquiry RPC'
+);
+select ok(
+  (select relrowsecurity from pg_class where oid = 'public.test_drive_rate_limits'::regclass),
+  'test-drive rate-limit storage has row-level security enabled'
+);
+select ok(
+  not has_table_privilege('anon', 'public.test_drive_rate_limits', 'SELECT,INSERT,UPDATE,DELETE')
+  and not has_table_privilege('authenticated', 'public.test_drive_rate_limits', 'SELECT,INSERT,UPDATE,DELETE'),
+  'public and authenticated roles cannot access rate-limit storage'
+);
+select ok(
+  not has_function_privilege('anon', 'public.consume_test_drive_rate_limit(text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.consume_test_drive_rate_limit(text,text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.consume_test_drive_rate_limit(text,text)', 'EXECUTE'),
+  'only the service role can call the rate-limit function'
+);
+select ok(
+  (select not prosecdef and proconfig @> array['search_path=""']
+   from pg_proc where oid = 'public.consume_test_drive_rate_limit(text,text)'::regprocedure),
+  'rate-limit function uses invoker privileges and a fixed search path'
 );
 select ok(
   has_function_privilege('authenticated', 'public.create_customer_inquiry(uuid,text,text)', 'EXECUTE'),
@@ -146,6 +166,40 @@ select ok(
   exists (select 1 from pg_constraint where conname = 'inquiries_subject_length_check'),
   'inquiry subject length is constrained'
 );
+
+set local role service_role;
+select is(
+  public.consume_test_drive_rate_limit(repeat('a', 64), repeat('b', 64)),
+  true,
+  'first request for an email and IP is allowed'
+);
+select is(
+  public.consume_test_drive_rate_limit(repeat('a', 64), repeat('b', 64)),
+  true,
+  'second request for an email and IP is allowed'
+);
+select is(
+  public.consume_test_drive_rate_limit(repeat('a', 64), repeat('b', 64)),
+  true,
+  'third request for an email and IP is allowed'
+);
+select is(
+  public.consume_test_drive_rate_limit(repeat('a', 64), repeat('b', 64)),
+  false,
+  'fourth request for an email is blocked'
+);
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(1), 64, '0'), repeat('c', 64)), true, 'first request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(2), 64, '0'), repeat('c', 64)), true, 'second request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(3), 64, '0'), repeat('c', 64)), true, 'third request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(4), 64, '0'), repeat('c', 64)), true, 'fourth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(5), 64, '0'), repeat('c', 64)), true, 'fifth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(6), 64, '0'), repeat('c', 64)), true, 'sixth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(7), 64, '0'), repeat('c', 64)), true, 'seventh request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(8), 64, '0'), repeat('c', 64)), true, 'eighth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(9), 64, '0'), repeat('c', 64)), true, 'ninth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(10), 64, '0'), repeat('c', 64)), true, 'tenth request from an IP is allowed');
+select is(public.consume_test_drive_rate_limit(lpad(to_hex(11), 64, '0'), repeat('c', 64)), false, 'eleventh request from an IP is blocked');
+reset role;
 
 select * from finish();
 rollback;

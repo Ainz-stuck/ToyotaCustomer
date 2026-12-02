@@ -431,38 +431,32 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
 .portal-menu span:nth-child(1) { transform: translateY(-5px); }.portal-menu span:nth-child(3) { transform: translateY(5px); }
 .portal-menu.is-open span:nth-child(1) { transform: rotate(45deg); }.portal-menu.is-open span:nth-child(2) { opacity: 0; }.portal-menu.is-open span:nth-child(3) { transform: rotate(-45deg); }
 
-@media (max-width: 760px) {
-  .portal-header { top: 10px; width: calc(100% - 24px); margin: 10px auto -76px; padding: 0 9px 0 15px; }
-  .portal-header nav { top: 58px; border: 1px solid rgba(32,32,31,.1); border-radius: 1.5rem; background: rgba(253,252,248,.96); box-shadow: 0 20px 50px rgba(37,34,27,.12); padding: 10px; }
-  .account-shortcuts { padding-top: 98px; }
-  .portal-hero { min-height: auto; grid-template-columns: 1fr; padding: 150px 24px 80px; }
-  .portal-hero h1 { font-size: clamp(50px, 16vw, 78px); }
-  .hero-vehicle { min-height: 330px; margin-top: 54px; transform: none; }
-  .portal-section, .portal-page { width: calc(100% - 32px); padding: 96px 0; }
-  .featured-grid, .catalog-grid { grid-template-columns: 1fr; gap: 24px; }
-  .category-section { padding: 100px 16px; }
-  .category-section > div { grid-template-columns: 1fr; }
-  .category-section button { min-height: 140px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.14); }
-  .experience-banner { grid-template-columns: 1fr; }
-  .experience-art { min-height: 320px; }
-  .portal-footer { gap: 40px; padding: 80px 24px 110px; }
-  .portal-page-heading h1 { font-size: clamp(44px, 14vw, 68px); }
-  .portal-section-heading { align-items: flex-start; flex-direction: column; }
-  .detail-hero { gap: 30px; }
-  .help-hero { padding: 70px 20px; }
-}
-
-@media (max-width: 980px) {
+@media (max-width: 1023px) {
   .metrics-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: 1fr; }
-  .portal-header { gap: 15px; }
-  .portal-header nav button { padding: 0 7px; }
+  .portal-header { gap: 15px; background: var(--paper); backdrop-filter: none; }
+  .portal-header nav { position: absolute; top: calc(100% + 10px); right: 0; left: 0; display: none; height: auto; flex-direction: column; align-items: stretch; align-self: auto; gap: 0; margin: 0; border: 1px solid rgba(32,32,31,.1); border-radius: 1.5rem; background: rgba(253,252,248,.98); padding: 10px; box-shadow: 0 20px 50px rgba(37,34,27,.12); }
+  .portal-header nav.open { display: flex; }
+  .portal-header nav button { min-height: 48px; padding: 12px 14px; text-align: left; }
+  .portal-header nav button.active::after { display: none; }
+  .portal-account-actions { margin-left: auto; }
+  .portal-menu { display: block; width: 44px; height: 44px; }
   .portal-hero { min-height: 580px; }
   .featured-grid, .catalog-grid { grid-template-columns: repeat(2,1fr); }
   .category-section > div { grid-template-columns: 1fr 1fr; }
   .category-section button:nth-child(2) { border-right: 0; }
   .category-section button:nth-child(-n+2) { border-bottom: 1px solid #3a3a3d; }
   .detail-hero { grid-template-columns: 1fr 1fr; gap: 28px; }
+}
+
+@media (max-width: 900px) {
+  .portal-hero { min-height: 100svh; grid-template-columns: 1fr; padding: 140px max(4vw, 24px) 72px; }
+  .hero-vehicle { min-height: 360px; margin-top: 40px; transform: none; }
+  .experience-banner, .detail-hero { grid-template-columns: 1fr; }
+  .experience-art { min-height: 360px; }
+  .detail-hero { gap: 30px; }
+  .detail-hero > .vehicle-visual { height: clamp(280px, 55vw, 460px); }
+  .staff-portal-link { position: static; display: flex; width: max-content; min-height: 44px; margin: 16px auto; }
 }
 
 @media (max-width: 760px) {
@@ -474,17 +468,8 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .auth-registration { grid-template-columns: 1fr; max-height: 65vh; overflow-y: auto; }
   .auth-registration .auth-wide { grid-column: auto; }
   .auth-exit { top: 36px; right: 24px; left: auto; }
-  .portal-header { height: 64px; padding: 0 18px; }
-  .portal-brand-button small, .portal-account-actions .portal-logout { display: none; }
-  .portal-header nav { position: absolute; top: 64px; right: 0; left: 0; display: none; height: auto; flex-direction: column; align-items: stretch; background: white; padding: 10px 18px 18px; box-shadow: 0 12px 20px rgba(0,0,0,.1); }
-  .portal-header nav.open { display: flex; }
-  .portal-header nav button { padding: 13px; text-align: left; }
-  .portal-header nav button.active::after { display: none; }
-  .portal-account-actions { margin-left: auto; }
-  .portal-menu { display: block; }
-  .portal-hero { min-height: auto; grid-template-columns: 1fr; padding: 150px 24px 80px; }
-  .portal-hero h1 { font-size: clamp(50px, 16vw, 78px); }
-  .hero-vehicle { min-height: 320px; margin-top: 45px; }
+  .portal-header { height: 64px; padding: 0 14px; }
+  .portal-brand-button small { display: none; }
   .portal-section, .portal-page { width: calc(100% - 32px); padding: 96px 0; }
   .category-section > div { grid-template-columns: 1fr; }
   .experience-banner { grid-template-columns: 1fr; }.experience-art { min-height: 300px; }
@@ -511,6 +496,71 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .full-field { grid-column: auto; }
 }
 
+@media (max-width: 640px) {
+  .portal-header { position: sticky; top: 0; width: 100%; height: 64px; margin: 0; border-radius: 0; padding: 0 16px; backdrop-filter: none; }
+  .portal-header nav { position: fixed; inset: 0; z-index: 30; display: none; width: 100vw; min-height: 100vh; flex-direction: column; justify-content: center; gap: 8px; border: 0; border-radius: 0; background: var(--paper); padding: 88px 20px max(24px, env(safe-area-inset-bottom)); box-shadow: none; }
+  .portal-header nav.open { display: flex; }
+  .portal-header nav button { min-height: 56px; padding: 12px 18px; font-size: 18px; }
+  .portal-account-actions { position: relative; z-index: 31; gap: 4px; }
+  .portal-account-actions .portal-logout { display: block; min-height: 44px; font-size: 12px; }
+  .portal-header .primary-button { min-height: 44px; padding: 0 12px; font-size: 12px; }
+  .portal-menu { z-index: 31; }
+  .account-shortcuts { flex-wrap: wrap; justify-content: center; gap: 12px; padding: 8px 16px 0; }
+  .account-shortcuts button { min-height: 44px; font-size: 12px; }
+  .portal-hero { padding: 64px 20px 56px; }
+  .portal-hero h1 { font-size: clamp(42px, 11.5vw, 64px); line-height: 1; }
+  .portal-hero > div:first-child > div { width: 100%; max-width: 360px; align-items: stretch; flex-direction: column; gap: 10px; }
+  .hero-vehicle { min-height: clamp(240px, 72vw, 330px); margin-top: 32px; border-radius: 2rem; }
+  .portal-section { width: calc(100% - 32px); padding: 72px 0; }
+  .portal-page { width: calc(100% - 32px); padding: 48px 0 72px; }
+  .portal-page-heading { margin-bottom: 32px; }
+  .portal-section-heading { margin-bottom: 28px; }
+  .featured-grid, .catalog-grid, .category-section > div, .portal-form-grid, .choice-grid, .account-metrics, .help-categories { grid-template-columns: 1fr; }
+  .featured-grid, .catalog-grid { gap: 20px; }
+  .vehicle-card-actions { grid-template-columns: 1fr; }
+  .category-section { padding: 72px 16px; }
+  .category-section button { min-height: 112px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.14); padding: 24px; }
+  .category-section button:last-child { border-bottom: 0; }
+  .experience-banner > div:last-child { padding: 48px 20px; }
+  .portal-footer { grid-template-columns: 1fr; gap: 28px; padding: 52px 20px 32px; }
+  .portal-footer > div:first-child { grid-column: auto; }
+  .portal-footer > div:not(:first-child) { gap: 8px; }
+  .portal-footer button { min-height: 44px; font-size: 13px; text-align: left; }
+  .portal-photo-credits a { display: inline-flex; min-height: 44px; align-items: center; line-height: 1.5; }
+  .portal-footer > div strong { font-size: 13px; }
+  .portal-copyright { position: static; grid-column: 1 / -1; margin: 0; border-top: 1px solid #343437; padding-top: 16px; font-size: 12px; line-height: 1.6; }
+  .portal-photo-credits { font-size: 12px; overflow-wrap: anywhere; }
+  .staff-portal-link { position: static; display: flex; width: max-content; min-height: 44px; margin: 16px auto; }
+  .catalog-toolbar { grid-template-columns: 1fr; padding: 18px; }
+  .catalog-toolbar label, .portal-form-grid label { font-size: 12px; }
+  .catalog-toolbar input, .catalog-toolbar select, .portal-form-grid input, .portal-form-grid select, .auth-form input, .form-grid input, .form-grid select { min-height: 48px; font-size: 16px; }
+  .portal-form-grid { gap: 12px; }
+  .booking-section, .profile-form, .detail-content article { padding: 20px; }
+  .vehicle-card-facts span { font-size: 12px; }
+  .vehicle-card-facts strong { font-size: 14px; }
+  .vehicle-reference, .portal-vehicle-card > span:not(.portal-status) { font-size: 12px; }
+  .portal-status { font-size: 11px; }
+  .featured-card > p, .featured-card > button, .portal-vehicle-card h3 { font-size: 13px; }
+  .featured-card > button { min-height: 44px; }
+  .featured-card > span { min-height: 0; font-size: 14px; }
+  .detail-content dl { grid-template-columns: 1fr 1fr; }
+  .inquiry-list article { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .inquiry-list div > span, .notification-list p { font-size: 12px; line-height: 1.5; }
+  .notification-list article { grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .notification-list time { display: none; }
+  .profile-layout { grid-template-columns: 1fr; }
+  .profile-layout aside { grid-template-columns: 1fr 1fr; }
+  .profile-layout aside button { min-height: 44px; font-size: 12px; }
+  .profile-actions { flex-wrap: wrap; gap: 12px; }
+  .profile-actions .primary-button { width: 100%; }
+  .booking-submit { width: 100%; min-width: 0; }
+  .help-hero { padding: 52px 20px; }
+  .help-hero h1 { font-size: clamp(30px, 9vw, 40px); }
+  .help-categories article { padding: 18px; }
+  .faq-section h2 { font-size: 24px; }
+  .faq-section article button { min-height: 52px; font-size: 14px; }
+}
+
 @media (max-width: 520px) {
   .welcome, .page-intro { flex-direction: column; }
   .metrics-grid { grid-template-columns: 1fr; }
@@ -519,8 +569,7 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .inventory-chart { gap: 20px; }
   .schedule-card { grid-template-columns: 54px 2px 1fr; gap: 14px; padding: 17px; }
   .modal .form-grid { padding: 18px; }
-  .portal-header .primary-button { min-height: 34px; padding: 0 10px; font-size: 9px; }
-  .portal-hero > div:first-child > div { align-items: flex-start; flex-direction: column; }
+  .portal-hero > div:first-child > div { align-items: stretch; flex-direction: column; }
   .portal-section-heading { align-items: flex-start; flex-direction: column; }
   .featured-grid, .catalog-grid, .category-section > div, .portal-form-grid, .choice-grid, .account-metrics, .help-categories { grid-template-columns: 1fr; }
   .category-section button { border-right: 0; border-bottom: 1px solid #3a3a3d; }
@@ -528,14 +577,10 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
   .experience-banner > div:last-child { padding: 45px 24px; }
   .portal-footer { grid-template-columns: 1fr; gap: 35px; }
   .portal-footer > div:first-child { grid-column: auto; }
-  .catalog-toolbar { grid-template-columns: 1fr; }
   .detail-content dl { grid-template-columns: 1fr; }
-  .inquiry-list article { grid-template-columns: 72px 1fr; }.inquiry-list .portal-status, .inquiry-list article > button { display: none; }
   .vehicle-visual.compact { width: 72px; }
-  .notification-list article { grid-template-columns: 22px 1fr; }.notification-list time { display: none; }
   .profile-layout aside { grid-template-columns: 1fr; }
   .help-hero { padding: 50px 20px; }.help-hero h1 { font-size: 36px; }
-  .booking-submit { width: 100%; min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

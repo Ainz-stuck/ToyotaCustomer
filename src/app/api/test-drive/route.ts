@@ -7,6 +7,10 @@ import {
   parseTestDriveSubmission,
   readBoundedJson,
 } from '../../../lib/test-drive-validation.mjs';
+import {
+  createTestDriveRateLimitHashes,
+  getTrustedVercelClientIp,
+} from '../../../lib/test-drive-rate-limit.mjs';
 
 type TurnstileResponse = { success?: boolean; hostname?: string };
 
@@ -34,6 +38,11 @@ export async function POST(request: Request) {
   const submission = parseTestDriveSubmission(body);
   if (!submission || !TEST_DRIVE_SLOTS.includes(submission.time)) {
     return errorResponse('Check the test-drive details and try again.', 400);
+  }
+  const clientIp = getTrustedVercelClientIp(request.headers);
+  if (!clientIp && process.env.NODE_ENV === 'production') {
+    console.error('Test-drive endpoint did not receive a valid Vercel client IP.');
+    return errorResponse('Test-drive requests are temporarily unavailable.', 503);
   }
 
   let challengeResponse: Response;
@@ -112,6 +121,26 @@ export async function POST(request: Request) {
   const variants = new Set((trims ?? []).map((trim) => trim.trim_level).filter((trim): trim is string => Boolean(trim)));
   if (submission.variant !== 'Not sure yet' && !variants.has(submission.variant)) {
     return errorResponse('Choose a valid variant for this vehicle.', 400);
+  }
+
+  const rateLimitHashes = createTestDriveRateLimitHashes(
+    submission.email,
+    clientIp ?? '127.0.0.1',
+    serviceRoleKey,
+  );
+  const { data: rateLimitAllowed, error: rateLimitError } = await service.rpc(
+    'consume_test_drive_rate_limit',
+    {
+      p_email_hash: rateLimitHashes.emailHash,
+      p_ip_hash: rateLimitHashes.ipHash,
+    },
+  );
+  if (rateLimitError) {
+    console.error('Test-drive rate limit check failed:', rateLimitError.code);
+    return errorResponse('Test-drive requests are temporarily unavailable.', 503);
+  }
+  if (rateLimitAllowed !== true) {
+    return errorResponse('Too many test-drive requests. Please try again later.', 429);
   }
 
   const { error: insertError } = await service.from('test_drives').insert({
