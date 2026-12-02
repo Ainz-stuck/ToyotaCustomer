@@ -1,18 +1,43 @@
 -- Sync the Philippines Toyota lineup and public vehicle view.
 -- Prices/specs are provisional references checked December 2, 2026; verify before retail use.
 -- New entries are reservation-only until dealership stock is confirmed.
-alter table public.vehicles add column if not exists catalog_source text;
+begin;
 
-create or replace view public.public_vehicles as
+alter table public.vehicles add column if not exists catalog_source text;
+alter table public.vehicles add column if not exists spec_source text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.vehicles'::regclass and conname = 'vehicles_catalog_source_check'
+  ) then
+    alter table public.vehicles add constraint vehicles_catalog_source_check
+      check (catalog_source is null or catalog_source in ('zigwheels','toyota')) not valid;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.vehicles'::regclass and conname = 'vehicles_spec_source_check'
+  ) then
+    alter table public.vehicles add constraint vehicles_spec_source_check
+      check (spec_source is null or spec_source in ('zigwheels','toyota')) not valid;
+  end if;
+end $$;
+
+alter table public.vehicles validate constraint vehicles_catalog_source_check;
+alter table public.vehicles validate constraint vehicles_spec_source_check;
+
+create or replace view public.public_vehicles with (security_invoker = true) as
   select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
          case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
          (select array_agg(distinct v2.trim_level order by v2.trim_level)
             from public.vehicles v2
            where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
              and v2.published and v2.status in ('Available','Reserved')) as variants,
-         v.price, v.catalog_source
+         v.price, v.catalog_source, v.spec_source
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved');
+grant select (catalog_source, spec_source) on public.vehicles to anon;
 grant select on public.public_vehicles to anon, authenticated;
 
 with lineup(model, category, image_url, year, seats, price, summary, catalog_source) as (
@@ -61,17 +86,21 @@ updated as (
          category = case when v.catalog_source is not null or v.price is null then l.category else v.category end,
          seats = case when v.catalog_source is not null or v.price is null then l.seats else v.seats end,
          price = case when v.catalog_source is not null or v.price is null then l.price else v.price end,
-         summary = case when v.catalog_source is not null or v.price is null then l.summary else v.summary end,
-         catalog_source = case when v.catalog_source is not null or v.price is null then l.catalog_source else v.catalog_source end
+         summary = case
+           when v.catalog_source is not null or v.price is null then l.summary
+           when position(l.summary in coalesce(v.summary, '')) > 0 then v.summary
+           else concat_ws(E'\n\n', nullif(btrim(v.summary), ''), l.summary)
+         end,
+         catalog_source = case when v.catalog_source is not null or v.price is null then l.catalog_source else v.catalog_source end,
+         spec_source = coalesce(v.spec_source, l.catalog_source)
     from lineup l
    where lower(trim(v.model)) = lower(l.model)
-     and v.trim_level is null
-     and (coalesce(v.image_url, '') = '' or v.catalog_source is not null or v.price is null)
+     and (coalesce(v.image_url, '') = '' or v.catalog_source is not null or v.price is null or v.spec_source is null)
   returning v.id
 ),
 inserted as (
-  insert into public.vehicles (model, year, category, seats, price, catalog_source, status, summary, image_url, published)
-  select l.model, l.year, l.category, l.seats, l.price, l.catalog_source, 'Reserved',
+  insert into public.vehicles (model, year, category, seats, price, catalog_source, spec_source, status, summary, image_url, published)
+  select l.model, l.year, l.category, l.seats, l.price, l.catalog_source, l.catalog_source, 'Reserved',
          l.summary, l.image_url, true
     from lineup l
    where not exists (
@@ -83,3 +112,5 @@ inserted as (
 )
 select (select count(*) from updated) as catalog_rows_updated,
        (select count(*) from inserted) as models_added;
+
+commit;

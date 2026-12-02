@@ -64,8 +64,23 @@ test('rejects invalid bearer headers and mismatched Turnstile hosts', () => {
 test('fresh and upgrade schemas remove the direct customer inquiry policy', async () => {
   const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
   const hardening = await readFile(new URL('../supabase/hardening.sql', import.meta.url), 'utf8');
+  const lineup = await readFile(new URL('../supabase/toyota-lineup.sql', import.meta.url), 'utf8');
   assert.doesNotMatch(schema, /create policy "own inquiries create"/i);
   assert.match(hardening, /drop policy if exists "own inquiries create" on public\.inquiries/i);
   assert.match(schema, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
   assert.match(hardening, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
+  for (const sql of [schema, hardening]) {
+    assert.match(sql, /p_subject is null or char_length\(btrim\(p_subject\)\) not between 1 and 120/i);
+    assert.match(sql, /vehicles_price_nonnegative/i);
+    assert.match(sql, /inquiries_subject_length_check/i);
+  }
+  assert.match(schema, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
+  assert.match(hardening, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
+  assert.match(lineup, /vehicles_catalog_source_check/i);
+  assert.match(lineup, /vehicles_spec_source_check/i);
+  assert.match(lineup, /spec_source = coalesce\(v\.spec_source, l\.catalog_source\)/i);
+  assert.doesNotMatch(lineup, /and v\.trim_level is null/i);
+  for (const sql of [schema, hardening]) {
+    assert.match(sql, /replace\(format\('%5s', nextval\('public\.inquiry_seq'\)::text\), ' ', '0'\)/i);
+  }
 });

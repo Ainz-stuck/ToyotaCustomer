@@ -95,7 +95,7 @@ function VehicleCard({ vehicle, saved, onSave, onDetails, onTestDrive }: { vehic
     <article className="portal-vehicle-card">
       <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
       <button className={`save-button ${saved ? 'saved' : ''}`} onClick={onSave} aria-label={saved ? 'Remove saved vehicle' : 'Save vehicle'}>{saved ? '♥' : '♡'}</button>
-      <p className="eyebrow">{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><p className="vehicle-card-price">{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</p>{vehicle.catalogSource && <small className="vehicle-reference">{vehicle.price === null ? 'Reference specifications' : 'Provisional reference price'}</small>}{vehicle.year && <span>Model Year {vehicle.year}</span>}
+      <p className="eyebrow">{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><p className="vehicle-card-price">{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</p>{vehicle.catalogSource && <small className="vehicle-reference">Provisional reference price</small>}{vehicle.specSource && !vehicle.catalogSource && <small className="vehicle-reference">Reference specifications</small>}{vehicle.year && <span>Model Year {vehicle.year}</span>}
       <div className="vehicle-card-facts">{vehicle.seats && vehicle.seats !== '-' && <span><strong>{vehicle.seats}</strong> Seats</span>}{vehicle.year && <span><strong>{vehicle.year}</strong> Model year</span>}<span><strong>{vehicle.variants.length || '—'}</strong> {vehicle.variants.length === 1 ? 'Variant' : 'Variants'}</span></div>
       <StatusPill>{vehicle.availability}</StatusPill>
       <div className="vehicle-card-actions"><button className="secondary-button" onClick={onDetails}>View details</button><button className="primary-button" onClick={onTestDrive}>Test drive</button></div>
@@ -144,11 +144,36 @@ function CatalogPage({ vehicles, initialCategory, savedIds, onSave, onSelect, on
 }
 
 function VehicleDetailsPage({ vehicle, saved, onSave, onTestDrive, onInquiry, onBack }: { vehicle: PortalVehicle; saved: boolean; onSave: () => void; onTestDrive: () => void; onInquiry: () => void; onBack: () => void }) {
+  const specSource = vehicle.specSource ? catalogSources[vehicle.specSource] : null;
   return (
     <div className="portal-page">
       <button className="breadcrumb-button" onClick={onBack}>Home / Vehicles / Toyota {vehicle.model}</button>
-      <section className="detail-hero"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} /><div><p className="eyebrow">{vehicle.category}</p><h1>Toyota {vehicle.model}</h1>{vehicle.year && <span>Model Year {vehicle.year}</span>}<StatusPill>{vehicle.availability}</StatusPill><div className="detail-price"><small>{vehicle.catalogSource ? vehicle.price === null ? 'Reference listing' : 'Indicative starting price (reference)' : 'Dealership display price'}</small><strong>{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</strong><span>{vehicle.catalogSource ? 'Reference price and specifications checked Dec 2, 2026; verify with the dealership.' : 'Final pricing and availability are subject to confirmation.'}</span>{vehicle.catalogSource ? <><a href={catalogSources[vehicle.catalogSource].url} target="_blank" rel="noreferrer">Source: {catalogSources[vehicle.catalogSource].label} ↗</a><a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">Verify against Toyota Philippines price list ↗</a></> : <a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">View Toyota Philippines price list ↗</a>}</div><button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button><button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button><button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button></div></section>
-      <section className="detail-content"><article><h2>Vehicle overview</h2><p>{vehicle.summary || `Explore the Toyota ${vehicle.model} through our dealership’s vehicle catalog.`} Final pricing and availability are confirmed by our dealership team.</p></article><article><h2>Technical specifications</h2><dl><div><dt>Brand</dt><dd>Toyota</dd></div><div><dt>Model</dt><dd>{vehicle.model}</dd></div>{vehicle.year && <div><dt>Model year</dt><dd>{vehicle.year}</dd></div>}<div><dt>Category</dt><dd>{vehicle.category}</dd></div>{vehicle.seats && vehicle.seats !== '-' && <div><dt>Seating capacity</dt><dd>{vehicle.seats}</dd></div>}</dl></article>{vehicle.variants.length > 0 && <article><h2>Available variants</h2><ul>{vehicle.variants.map((v) => <li key={v}>{v}</li>)}</ul></article>}</section>
+      <section className="detail-hero">
+        <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
+        <div>
+          <p className="eyebrow">{vehicle.category}</p><h1>Toyota {vehicle.model}</h1>
+          {vehicle.year && <span>Model Year {vehicle.year}</span>}
+          <StatusPill>{vehicle.availability}</StatusPill>
+          <div className="detail-price">
+            <small>{vehicle.catalogSource ? vehicle.price === null ? 'Reference listing' : 'Indicative starting price (reference)' : 'Dealership display price'}</small>
+            <strong>{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</strong>
+            <span>{vehicle.catalogSource ? 'Reference price checked Dec 2, 2026; verify with the dealership.' : 'Final pricing and availability are subject to confirmation.'}</span>
+            {vehicle.catalogSource ? <><a href={catalogSources[vehicle.catalogSource].url} target="_blank" rel="noreferrer">Price source: {catalogSources[vehicle.catalogSource].label} ↗</a><a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">Verify against Toyota Philippines price list ↗</a></> : <a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">View Toyota Philippines price list ↗</a>}
+          </div>
+          <button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button>
+          <button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button>
+          <button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button>
+        </div>
+      </section>
+      <section className="detail-content">
+        <article><h2>Vehicle overview</h2><p>{vehicle.summary || `Explore the Toyota ${vehicle.model} through our dealership’s vehicle catalog.`} Final pricing and availability are confirmed by our dealership team.</p></article>
+        <article>
+          <h2>Technical specifications</h2>
+          <dl><div><dt>Brand</dt><dd>Toyota</dd></div><div><dt>Model</dt><dd>{vehicle.model}</dd></div>{vehicle.year && <div><dt>Model year</dt><dd>{vehicle.year}</dd></div>}<div><dt>Category</dt><dd>{vehicle.category}</dd></div>{vehicle.seats && vehicle.seats !== '-' && <div><dt>Seating capacity</dt><dd>{vehicle.seats}</dd></div>}</dl>
+          {specSource && <p>Reference specifications checked Dec 2, 2026. Source: <a href={specSource.url} target="_blank" rel="noreferrer">{specSource.label} ↗</a></p>}
+        </article>
+        {vehicle.variants.length > 0 && <article><h2>Available variants</h2><ul>{vehicle.variants.map((v) => <li key={v}>{v}</li>)}</ul></article>}
+      </section>
     </div>
   );
 }
@@ -293,7 +318,7 @@ function AccountPage({ vehicles, page, onNavigate, onChoose, savedIds, onRemoveS
         }
         catch (error) { setLoadError((error as Error).message); }
       } catch (err) { setMsg((err as Error).message); }
-    }}><h2>New inquiry</h2><div className="portal-form-grid"><label>Vehicle<select name="vehicle" defaultValue=""><option value="">General inquiry</option>{vehicles.map((v) => <option key={v.id} value={v.id}>Toyota {v.model}</option>)}</select></label><label>Subject<input name="subject" required /></label><label className="portal-full">Message<textarea name="message" required rows={3} maxLength={4000} /></label></div><div className="profile-actions"><span>{msg}</span><button className="primary-button">Send inquiry</button></div></form>
+    }}><h2>New inquiry</h2><div className="portal-form-grid"><label>Vehicle<select name="vehicle" defaultValue=""><option value="">General inquiry</option>{vehicles.map((v) => <option key={v.id} value={v.id}>Toyota {v.model}</option>)}</select></label><label>Subject<input name="subject" required maxLength={120} /></label><label className="portal-full">Message<textarea name="message" required rows={3} maxLength={4000} /></label></div><div className="profile-actions"><span>{msg}</span><button className="primary-button">Send inquiry</button></div></form>
     {loadError ? <p role="alert">Could not load inquiries: {loadError}</p> : loadedPage !== page ? <p role="status">Loading inquiries…</p> : <>
       <div className="account-metrics"><span><strong>{inquiries.length}</strong>Total inquiries</span><span><strong>{inquiries.filter((i) => i.status === 'Pending').length}</strong>Awaiting response</span><span><strong>{inquiries.filter((i) => i.status === 'Responded').length}</strong>Responded</span></div>
       <div className="inquiry-list">{inquiries.map((i) => <article key={i.id}><div><h3>{i.title}</h3><span>{i.reference} · Updated {i.updated}</span></div><StatusPill>{i.status}</StatusPill></article>)}</div>

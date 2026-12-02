@@ -6,7 +6,7 @@
 
 -- ---------- updated_at helper ----------
 create or replace function public.set_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
 
 -- ---------- staff ----------
@@ -16,7 +16,7 @@ create table public.staff (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid unique references auth.users(id) on delete set null,
   full_name   text not null,
-  email       text not null unique,
+  email       text not null,
   role        text not null default 'Sales advisor',
   department  text,
   access_level text not null default 'staff' check (access_level in ('admin','staff')),
@@ -24,6 +24,7 @@ create table public.staff (
   last_active timestamptz,
   created_at  timestamptz not null default now()
 );
+create unique index staff_email_lower_key on public.staff (lower(email));
 
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -65,7 +66,7 @@ $$;
 
 -- customers may edit their own contact details, never their status/source/email/link
 create or replace function public.protect_customer_columns() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   if auth.uid() is not null and not public.is_staff() then
     new.user_id := old.user_id;
@@ -90,8 +91,9 @@ create table public.vehicles (
   category    text not null default 'SUV'
               check (category in ('SUV','Sedan','Pickup','MPV','Hatchback','Van','Other')),
   seats       int,
-  price       numeric(12,2),
-  catalog_source text check (catalog_source in ('zigwheels','toyota')),
+  price       numeric(12,2) constraint vehicles_price_nonnegative check (price is null or price >= 0),
+  catalog_source text constraint vehicles_catalog_source_check check (catalog_source in ('zigwheels','toyota')),
+  spec_source text constraint vehicles_spec_source_check check (spec_source in ('zigwheels','toyota')),
   status      text not null default 'Available'
               check (status in ('Available','Reserved','In service','Sold')),
   summary     text,
@@ -111,9 +113,9 @@ create table public.units (                      -- admin "Inventory" page (stoc
   updated_at timestamptz not null default now()
 );
 
--- What the public site may see. Runs with owner rights, so anon needs no table access.
+-- What the public site may see. Runs with caller rights and the same row policy.
 -- Public customers may see each displayed inventory record's price.
-create view public.public_vehicles as
+create view public.public_vehicles with (security_invoker = true) as
   select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
          case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
          -- every trim offered for this model/year (drives the test-drive variant choices)
@@ -121,7 +123,7 @@ create view public.public_vehicles as
             from public.vehicles v2
            where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
              and v2.published and v2.status in ('Available','Reserved')) as variants,
-         v.price, v.catalog_source
+         v.price, v.catalog_source, v.spec_source
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved');
 
@@ -164,10 +166,11 @@ create sequence public.inquiry_seq;
 create table public.inquiries (
   id          uuid primary key default gen_random_uuid(),
   reference   text not null unique
-              default ('INQ-' || extract(year from now())::int || '-' || lpad(nextval('public.inquiry_seq')::text, 5, '0')),
+              default ('INQ-' || extract(year from now())::int || '-' || replace(format('%5s', nextval('public.inquiry_seq')::text), ' ', '0')),
   customer_id uuid not null references public.customers(id) on delete cascade,
   vehicle_id  uuid references public.vehicles(id) on delete set null,
-  subject     text,
+  subject     text constraint inquiries_subject_length_check
+              check (subject is null or char_length(btrim(subject)) between 1 and 120),
   status      text not null default 'Pending' check (status in ('Pending','Responded','Closed')),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
@@ -322,6 +325,9 @@ alter table public.saved_vehicles   enable row level security;
 alter table public.notifications    enable row level security;
 alter table public.activity_log     enable row level security;
 
+create policy "public can view published vehicles" on public.vehicles for select to anon, authenticated
+  using (published and status in ('Available','Reserved'));
+
 -- staff: full access to dealership data
 do $$
 declare t text;
@@ -367,12 +373,15 @@ declare
 begin
   if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
   if v_customer_id is null then raise exception 'Customer profile not found'; end if;
+  if p_subject is null or char_length(btrim(p_subject)) not between 1 and 120 then
+    raise exception 'Subject must be between 1 and 120 characters';
+  end if;
   if p_body is null or char_length(p_body) not between 1 and 4000 then
     raise exception 'Message must be between 1 and 4000 characters';
   end if;
 
   insert into public.inquiries (customer_id, vehicle_id, subject)
-  values (v_customer_id, p_vehicle_id, p_subject)
+  values (v_customer_id, p_vehicle_id, btrim(p_subject))
   returning id into v_inquiry_id;
 
   insert into public.inquiry_messages (inquiry_id, sender, sender_id, body)
@@ -394,6 +403,9 @@ create policy "own notifications update" on public.notifications for update to a
 -- =====================================================================
 grant usage on schema public to anon, authenticated;
 grant select on public.public_vehicles to anon, authenticated;
+revoke all on table public.vehicles from anon, public;
+grant select (id, model, trim_level, year, category, seats, summary, image_url, status,
+              published, price, catalog_source, spec_source) on public.vehicles to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 revoke insert on public.test_drives from anon;
 revoke all on public.activity_log from authenticated;
@@ -401,6 +413,17 @@ grant select on public.activity_log to authenticated;
 grant usage on sequence public.inquiry_seq to authenticated;
 revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon;
 grant execute on function public.create_customer_inquiry(uuid, text, text) to authenticated;
+revoke all on function public.is_staff() from public, anon, authenticated;
+revoke all on function public.is_admin() from public, anon, authenticated;
+revoke all on function public.my_customer_id() from public, anon, authenticated;
+grant execute on function public.is_staff() to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.my_customer_id() to authenticated;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.link_confirmed_user() from public, anon, authenticated;
+revoke all on function public.log_activity() from public, anon, authenticated;
+revoke all on function public.notify_test_drive() from public, anon, authenticated;
+revoke all on function public.on_staff_reply() from public, anon, authenticated;
 
 -- =====================================================================
 -- Realtime + vehicle photo storage

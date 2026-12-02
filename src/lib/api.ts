@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { normalizeInquirySubject } from './inquiry-validation.mjs';
 
 // ---- Types the UI uses ----
-export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; price: number | null; catalogSource: 'zigwheels' | 'toyota' | null; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
+export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; price: number | null; catalogSource: 'zigwheels' | 'toyota' | null; specSource: 'zigwheels' | 'toyota' | null; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
@@ -99,6 +100,7 @@ const toyotaModels: {
 ];
 const mockVehicles: PortalVehicle[] = toyotaModels.map((v) => ({
   ...v,
+  specSource: v.catalogSource,
   availability: 'For Reservation',
   imageUrl: vehiclePhotoFor(v.model),
   variants: [],
@@ -156,7 +158,7 @@ export const api = {
   async listVehicles(): Promise<PortalVehicle[]> {
     if (!sb) return mockVehicles;
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);
-    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price: v.price == null ? null : Number(v.price), catalogSource: v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants: Array.isArray(v.variants) ? v.variants : [] }));
+    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price: v.price == null ? null : Number(v.price), catalogSource: v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null, specSource: v.spec_source === 'toyota' || v.spec_source === 'zigwheels' ? v.spec_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants: Array.isArray(v.variants) ? v.variants : [] }));
   },
 
   // ----- test drives -----
@@ -247,16 +249,17 @@ export const api = {
     return (data ?? []).map((i) => ({ id: i.id, reference: i.reference, title: i.subject ?? 'General inquiry', status: i.status, updated: day(i.updated_at) }));
   },
   async createInquiry(vehicleId: string | null, subject: string, message: string) {
+    const normalizedSubject = normalizeInquirySubject(subject);
     if (!message.trim() || message.length > 4000) throw new Error('Message must be between 1 and 4000 characters.');
     if (!sb) {
       const now = Date.now();
       const inquiries = mem.get<(Inquiry & { message?: string })[]>('inquiries', []);
-      mem.set('inquiries', [{ id: String(now), reference: `INQ-DEMO-${String(now).slice(-5)}`, title: subject, message, status: 'Pending', updated: day(new Date(now).toISOString()) }, ...inquiries]);
+      mem.set('inquiries', [{ id: String(now), reference: `INQ-DEMO-${String(now).slice(-5)}`, title: normalizedSubject, message, status: 'Pending', updated: day(new Date(now).toISOString()) }, ...inquiries]);
       return;
     }
     const { error } = await sb.rpc('create_customer_inquiry', {
       p_vehicle_id: vehicleId,
-      p_subject: subject,
+      p_subject: normalizedSubject,
       p_body: message,
     });
     fail(error);
