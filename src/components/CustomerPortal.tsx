@@ -108,13 +108,57 @@ function StatusPill({ children }: { children: ReactNode }) {
 }
 
 function HomePage({ onNavigate, vehicles, onSelect, onCategory }: { onNavigate: (page: CustomerPage) => void; vehicles: PortalVehicle[]; onSelect: (vehicle: PortalVehicle) => void; onCategory: (category: string) => void }) {
+  const [activeVehicleIndex, setActiveVehicleIndex] = useState(0);
+  const [rotationPaused, setRotationPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const activeVehicle = vehicles[activeVehicleIndex] ?? vehicles[0];
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setReducedMotion(preference.matches);
+    updatePreference();
+    preference.addEventListener('change', updatePreference);
+    return () => preference.removeEventListener('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (rotationPaused || reducedMotion || vehicles.length < 2) return;
+    const interval = window.setInterval(() => {
+      setActiveVehicleIndex((index) => (index + 1) % vehicles.length);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [activeVehicleIndex, reducedMotion, rotationPaused, vehicles.length]);
+
+  useEffect(() => {
+    if (vehicles.length < 2) return;
+    const nextVehicle = vehicles[(activeVehicleIndex + 1) % vehicles.length];
+    if (nextVehicle?.imageUrl) {
+      const image = new Image();
+      image.src = nextVehicle.imageUrl;
+    }
+  }, [activeVehicleIndex, vehicles]);
+
+  function showVehicle(index: number) {
+    setActiveVehicleIndex((index + vehicles.length) % vehicles.length);
+  }
+
   return (
     <>
       <section className="portal-hero">
         <div><p className="eyebrow">Discover Toyota</p><h1>Find the Toyota<br />that moves you.</h1><span>Explore our vehicle collection, discover features, and connect with our dealership for your next automotive experience.</span><div><button className="primary-button" onClick={() => onNavigate('vehicles')}>Explore vehicles</button><button className="hero-link" onClick={() => onNavigate('test-drive')}>Book a test drive →</button></div></div>
-        <div className={`hero-vehicle ${vehicles[0]?.imageUrl ? 'has-image' : ''}`}>
-          {vehicles[0]?.imageUrl && <img src={vehicles[0].imageUrl} alt={`Representative photo for Toyota ${vehicles[0].model}`} />}
-          <span>TOYOTA</span><b>{vehicles[0]?.model.toUpperCase() ?? ''}</b><i />
+        <div className={`hero-vehicle ${activeVehicle?.imageUrl ? 'has-image' : ''}`} role="group" aria-label="Featured Toyota vehicles">
+          {activeVehicle?.imageUrl && <img key={activeVehicle.id} src={activeVehicle.imageUrl} alt={`Representative photo for Toyota ${activeVehicle.model}`} />}
+          <span>TOYOTA</span>
+          <div className="hero-vehicle-caption">
+            <b key={activeVehicle?.id}>{activeVehicle?.model.toUpperCase() ?? ''}</b>
+            {vehicles.length > 1 && <div className="hero-vehicle-controls">
+              <span>{String(activeVehicleIndex + 1).padStart(2, '0')} / {String(vehicles.length).padStart(2, '0')}</span>
+              <button type="button" aria-label="Show previous vehicle" onClick={() => showVehicle(activeVehicleIndex - 1)}>←</button>
+              <button type="button" aria-label="Show next vehicle" onClick={() => showVehicle(activeVehicleIndex + 1)}>→</button>
+              <button type="button" className="hero-vehicle-pause" aria-pressed={rotationPaused} aria-label={rotationPaused ? 'Resume automatic vehicle rotation' : 'Pause automatic vehicle rotation'} disabled={reducedMotion} onClick={() => setRotationPaused((paused) => !paused)}>{rotationPaused ? 'Play' : reducedMotion ? 'Motion off' : 'Pause'}</button>
+            </div>}
+          </div>
+          <i />
         </div>
       </section>
       <section className="portal-section">
