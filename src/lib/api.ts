@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // ---- Types the UI uses ----
-export type PortalVehicle = { id: string; model: string; category: string; year: number; seats: string; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
+export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
@@ -9,12 +9,42 @@ export type TestDrive = { id: string; vehicle: string; variant: string; date: st
 export type TestDriveInput = { vehicle: PortalVehicle; variant: string; date: string; time: string; firstName: string; lastName: string; email: string; phone: string };
 
 const vehiclePhotoUrls: Record<string, string> = {
-  fortuner: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Toyota_Fortuner%2C_Cape_Town_%28P1060077%29.jpg/1280px-Toyota_Fortuner%2C_Cape_Town_%28P1060077%29.jpg',
-  vios: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/2022_Toyota_Vios_GR-S_20221010.jpg/1280px-2022_Toyota_Vios_GR-S_20221010.jpg',
-  hilux: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/2026_Toyota_Hilux_Z.jpg/1280px-2026_Toyota_Hilux_Z.jpg',
-  'corolla cross': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/2022_Toyota_Corolla_Cross_L_FWD%2C_Front_Left%2C_11-21-2021.jpg/1280px-2022_Toyota_Corolla_Cross_L_FWD%2C_Front_Left%2C_11-21-2021.jpg',
-  innova: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/2024_Toyota_Innova_2.8_V_in_White_Pearl_Crystal_Shine%2C_front_left.jpg/1280px-2024_Toyota_Innova_2.8_V_in_White_Pearl_Crystal_Shine%2C_front_left.jpg',
-  raize: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/2021_Toyota_Raize_1.0T_G_%28Indonesia%29_front_view.jpg/1280px-2021_Toyota_Raize_1.0T_G_%28Indonesia%29_front_view.jpg',
+  alphard: 'https://content.toyota.com.ph/uploads/prices/1009/002_1009_1776852115045_000.webp',
+  ativ: 'https://content.toyota.com.ph/uploads/prices/963/002_963_1761814066200_000.webp',
+  avanza: 'https://content.toyota.com.ph/uploads/prices/737/002_737_1732172331342_000.webp',
+  bz4x: 'https://content.toyota.com.ph/uploads/prices/981/002_981_1762496113831_000.webp',
+  camry: 'https://content.toyota.com.ph/uploads/prices/1015/002_1015_1776941087004_000.webp',
+  coaster: 'https://content.toyota.com.ph/uploads/prices/449/002_449_1732271751092_000.webp',
+  'commuter deluxe': 'https://content.toyota.com.ph/uploads/prices/953/002_953_1764823152132_000.webp',
+  'corolla altis': 'https://content.toyota.com.ph/uploads/prices/1016/002_1016_1776942263728_000.webp',
+  'corolla cross': 'https://content.toyota.com.ph/uploads/prices/784/002_784_1732184240610_000.webp',
+  fortuner: 'https://content.toyota.com.ph/uploads/prices/913/002_913_1733805355275_000.webp',
+  'fortuner gr-s': 'https://content.toyota.com.ph/uploads/prices/699/002_699_1733805317740_000.webp',
+  'gl grandia': 'https://content.toyota.com.ph/uploads/prices/459/002_459_1732270747656_000.webp',
+  'gl grandia tourer': 'https://content.toyota.com.ph/uploads/prices/454/002_454_1732271163148_000.webp',
+  'gr 86': 'https://content.toyota.com.ph/uploads/prices/799/002_799_1732273457280_000.webp',
+  'gr corolla': 'https://content.toyota.com.ph/uploads/prices/989/002_989_1766131915000_000.webp',
+  'gr supra': 'https://content.toyota.com.ph/uploads/prices/887/002_887_1748497995109_000.webp',
+  'gr yaris': 'https://content.toyota.com.ph/uploads/prices/681/002_681_1754384932754_000.webp',
+  hiace: 'https://content.toyota.com.ph/uploads/prices/651/002_651_1732270109424_000.webp',
+  hilux: 'https://content.toyota.com.ph/uploads/prices/1048/002_1048_1784685422571_000.webp',
+  'hilux fleet': 'https://content.toyota.com.ph/uploads/prices/592/002_592_1790777483722_000.webp',
+  innova: 'https://content.toyota.com.ph/uploads/prices/897/002_897_1732173600579_000.webp',
+  'land cruiser': 'https://content.toyota.com.ph/uploads/prices/687/002_687_1732184873443_000.webp',
+  'land cruiser fj': 'https://content.toyota.com.ph/uploads/prices/1040/002_1040_1786504281451_000.webp',
+  'land cruiser prado': 'https://content.toyota.com.ph/uploads/prices/907/002_907_1732185083750_000.webp',
+  'lite ace': 'https://content.toyota.com.ph/uploads/prices/791/002_791_1732271507268_000.webp',
+  raize: 'https://content.toyota.com.ph/uploads/prices/713/002_713_1732181820284_000.webp',
+  rav4: 'https://content.toyota.com.ph/uploads/prices/727/002_727_1773741117029_000.webp',
+  rush: 'https://content.toyota.com.ph/uploads/prices/272/002_272_1732182956663_000.webp',
+  'super grandia': 'https://content.toyota.com.ph/uploads/prices/92/002_92_1732270502033_000.webp',
+  tamaraw: 'https://content.toyota.com.ph/uploads/prices/917/002_917_1733392635169_000.webp',
+  'urban cruiser': 'https://content.toyota.com.ph/uploads/prices/999/002_999_1773737081261_000.webp',
+  veloz: 'https://content.toyota.com.ph/uploads/prices/1010/002_1010_1776852377693_000.webp',
+  vios: 'https://content.toyota.com.ph/uploads/prices/332/002_332_1732166676874_000.webp',
+  wigo: 'https://content.toyota.com.ph/uploads/prices/855/002_855_1764822410038_000.webp',
+  'yaris cross': 'https://content.toyota.com.ph/uploads/prices/959/002_959_1754043258295_000.webp',
+  zenix: 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp',
 };
 const vehiclePhotoFor = (model: string) =>
   vehiclePhotoUrls[model.trim().toLowerCase().replace(/^toyota\s+/, '')] ?? null;
@@ -26,22 +56,67 @@ const sb: SupabaseClient | null = url && key ? createClient(url, key) : null;
 export const live = sb !== null; // true = real backend, false = placeholder data
 
 // ---- Placeholder data (used only while live === false) ----
-const mockVehicles: PortalVehicle[] = ([
-  { id: '1', model: 'Fortuner', category: 'SUV', year: 2026, seats: '7', availability: 'Available', summary: 'A spacious SUV designed for versatile journeys.' },
-  { id: '2', model: 'Vios', category: 'Sedan', year: 2026, seats: '5', availability: 'Available', summary: 'A practical sedan for comfortable everyday driving.' },
-  { id: '3', model: 'Hilux', category: 'Pickup', year: 2026, seats: '5', availability: 'Available', summary: 'Capability for demanding work and daily utility.' },
-  { id: '4', model: 'Corolla Cross', category: 'SUV', year: 2026, seats: '5', availability: 'For Reservation', summary: 'Confident crossover comfort with hybrid efficiency.' },
-  { id: '5', model: 'Innova', category: 'MPV', year: 2026, seats: '7', availability: 'Available', summary: 'Flexible space for families and passengers.' },
-  { id: '6', model: 'Raize', category: 'SUV', year: 2026, seats: '5', availability: 'Available', summary: 'A compact SUV made for life in the city.' },
-] as Omit<PortalVehicle, 'imageUrl' | 'variants'>[]).map((v) => ({ ...v, imageUrl: vehiclePhotoFor(v.model), variants: [] }));
+const toyotaModels: { id: string; model: string; category: string }[] = [
+  { id: 'alphard', model: 'Alphard', category: 'MPV' },
+  { id: 'ativ', model: 'ATIV', category: 'Sedan' },
+  { id: 'avanza', model: 'Avanza', category: 'MPV' },
+  { id: 'bz4x', model: 'bZ4X', category: 'SUV' },
+  { id: 'camry', model: 'Camry', category: 'Sedan' },
+  { id: 'coaster', model: 'Coaster', category: 'Van' },
+  { id: 'commuter-deluxe', model: 'Commuter Deluxe', category: 'Van' },
+  { id: 'corolla-altis', model: 'Corolla Altis', category: 'Sedan' },
+  { id: 'corolla-cross', model: 'Corolla Cross', category: 'SUV' },
+  { id: 'fortuner', model: 'Fortuner', category: 'SUV' },
+  { id: 'fortuner-gr-s', model: 'Fortuner GR-S', category: 'SUV' },
+  { id: 'gl-grandia', model: 'GL Grandia', category: 'Van' },
+  { id: 'gl-grandia-tourer', model: 'GL Grandia Tourer', category: 'Van' },
+  { id: 'gr-86', model: 'GR 86', category: 'Other' },
+  { id: 'gr-corolla', model: 'GR Corolla', category: 'Hatchback' },
+  { id: 'gr-supra', model: 'GR Supra', category: 'Other' },
+  { id: 'gr-yaris', model: 'GR Yaris', category: 'Hatchback' },
+  { id: 'hiace', model: 'Hiace', category: 'Van' },
+  { id: 'hilux', model: 'Hilux', category: 'Pickup' },
+  { id: 'hilux-fleet', model: 'Hilux Fleet', category: 'Pickup' },
+  { id: 'innova', model: 'Innova', category: 'MPV' },
+  { id: 'land-cruiser', model: 'Land Cruiser', category: 'SUV' },
+  { id: 'land-cruiser-fj', model: 'Land Cruiser FJ', category: 'SUV' },
+  { id: 'land-cruiser-prado', model: 'Land Cruiser Prado', category: 'SUV' },
+  { id: 'lite-ace', model: 'Lite Ace', category: 'Van' },
+  { id: 'raize', model: 'Raize', category: 'SUV' },
+  { id: 'rav4', model: 'RAV4', category: 'SUV' },
+  { id: 'rush', model: 'Rush', category: 'SUV' },
+  { id: 'super-grandia', model: 'Super Grandia', category: 'Van' },
+  { id: 'tamaraw', model: 'Tamaraw', category: 'Other' },
+  { id: 'urban-cruiser', model: 'Urban Cruiser', category: 'SUV' },
+  { id: 'veloz', model: 'Veloz', category: 'MPV' },
+  { id: 'vios', model: 'Vios', category: 'Sedan' },
+  { id: 'wigo', model: 'Wigo', category: 'Hatchback' },
+  { id: 'yaris-cross', model: 'Yaris Cross', category: 'SUV' },
+  { id: 'zenix', model: 'Zenix', category: 'MPV' },
+];
+const mockVehicles: PortalVehicle[] = toyotaModels.map((v) => ({
+  ...v,
+  year: null,
+  seats: '',
+  availability: 'For Reservation',
+  summary: 'Check with your dealership for model details and availability.',
+  imageUrl: vehiclePhotoFor(v.model),
+  variants: [],
+}));
 const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
 };
 const day = (d: string) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
+async function currentUserId(): Promise<string> {
+  const { data: { user }, error } = await sb!.auth.getUser();
+  fail(error);
+  if (!user) throw new Error('You must be signed in.');
+  return user.id;
+}
 async function myCustomerId(): Promise<string> {
-  const { data, error } = await sb!.from('customers').select('id').maybeSingle();
+  const { data, error } = await sb!.from('customers').select('id').eq('user_id', await currentUserId()).maybeSingle();
   fail(error); if (!data) throw new Error('Customer profile not found.'); return data.id;
 }
 
@@ -150,7 +225,7 @@ export const api = {
   async getProfile(): Promise<Profile> {
     const empty: Profile = { firstName: '', lastName: '', email: '', phone: '', street: '', city: '', province: '' };
     if (!sb) return mem.get<Profile>('profile', empty);
-    const { data, error } = await sb.from('customers').select('*').maybeSingle(); fail(error);
+    const { data, error } = await sb.from('customers').select('*').eq('user_id', await currentUserId()).maybeSingle(); fail(error);
     return data ? { firstName: data.first_name, lastName: data.last_name ?? '', email: data.email ?? '', phone: data.phone ?? '', street: data.street ?? '', city: data.city ?? '', province: data.province ?? '' } : empty;
   },
   async saveProfile(p: Profile) {
