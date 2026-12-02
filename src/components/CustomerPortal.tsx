@@ -4,9 +4,15 @@ import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'reac
 import Script from 'next/script';
 import { api, type PortalVehicle, type Profile, type Inquiry, type Notice, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME, TEST_DRIVE_SLOTS } from '../lib/config';
+import { formatPrice } from '../lib/format-price.mjs';
 import { todayInManila } from '../lib/test-drive-validation.mjs';
 
 export type CustomerPage = 'home' | 'vehicles' | 'details' | 'test-drive' | 'test-drives' | 'inquiries' | 'saved' | 'notifications' | 'profile' | 'help';
+
+const catalogSources = {
+  zigwheels: { label: 'Zigwheels Philippines', url: 'https://www.zigwheels.ph/new-cars/toyota' },
+  toyota: { label: 'Toyota Philippines', url: 'https://toyota.com.ph/hilux-fleet' },
+} as const;
 
 const portalNavigation: { id: CustomerPage; label: string }[] = [
   { id: 'home', label: 'Home' },
@@ -89,7 +95,7 @@ function VehicleCard({ vehicle, saved, onSave, onDetails, onTestDrive }: { vehic
     <article className="portal-vehicle-card">
       <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
       <button className={`save-button ${saved ? 'saved' : ''}`} onClick={onSave} aria-label={saved ? 'Remove saved vehicle' : 'Save vehicle'}>{saved ? '♥' : '♡'}</button>
-      <p className="eyebrow">{vehicle.category}</p><h3>Toyota {vehicle.model}</h3>{vehicle.year && <span>Model Year {vehicle.year}</span>}
+      <p className="eyebrow">{vehicle.category}</p><h3>Toyota {vehicle.model}</h3><p className="vehicle-card-price">{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</p>{vehicle.catalogSource && <small className="vehicle-reference">{vehicle.price === null ? 'Reference specifications' : 'Provisional reference price'}</small>}{vehicle.year && <span>Model Year {vehicle.year}</span>}
       <div className="vehicle-card-facts">{vehicle.seats && vehicle.seats !== '-' && <span><strong>{vehicle.seats}</strong> Seats</span>}{vehicle.year && <span><strong>{vehicle.year}</strong> Model year</span>}<span><strong>{vehicle.variants.length || '—'}</strong> {vehicle.variants.length === 1 ? 'Variant' : 'Variants'}</span></div>
       <StatusPill>{vehicle.availability}</StatusPill>
       <div className="vehicle-card-actions"><button className="secondary-button" onClick={onDetails}>View details</button><button className="primary-button" onClick={onTestDrive}>Test drive</button></div>
@@ -141,7 +147,7 @@ function VehicleDetailsPage({ vehicle, saved, onSave, onTestDrive, onInquiry, on
   return (
     <div className="portal-page">
       <button className="breadcrumb-button" onClick={onBack}>Home / Vehicles / Toyota {vehicle.model}</button>
-      <section className="detail-hero"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} /><div><p className="eyebrow">{vehicle.category}</p><h1>Toyota {vehicle.model}</h1>{vehicle.year && <span>Model Year {vehicle.year}</span>}<StatusPill>{vehicle.availability}</StatusPill><div className="detail-price"><small>Dealership display price</small><strong>Price on request</strong><span>Final pricing and availability are subject to confirmation.</span></div><button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button><button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button><button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button></div></section>
+      <section className="detail-hero"><VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} /><div><p className="eyebrow">{vehicle.category}</p><h1>Toyota {vehicle.model}</h1>{vehicle.year && <span>Model Year {vehicle.year}</span>}<StatusPill>{vehicle.availability}</StatusPill><div className="detail-price"><small>{vehicle.catalogSource ? vehicle.price === null ? 'Reference listing' : 'Indicative starting price (reference)' : 'Dealership display price'}</small><strong>{vehicle.price === null && vehicle.catalogSource ? 'Price not announced' : `${vehicle.catalogSource && vehicle.price !== null ? 'From ' : ''}${formatPrice(vehicle.price)}`}</strong><span>{vehicle.catalogSource ? 'Reference price and specifications checked Dec 2, 2026; verify with the dealership.' : 'Final pricing and availability are subject to confirmation.'}</span>{vehicle.catalogSource ? <><a href={catalogSources[vehicle.catalogSource].url} target="_blank" rel="noreferrer">Source: {catalogSources[vehicle.catalogSource].label} ↗</a><a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">Verify against Toyota Philippines price list ↗</a></> : <a href="https://toyota.com.ph/price-list" target="_blank" rel="noreferrer">View Toyota Philippines price list ↗</a>}</div><button className="primary-button" onClick={onTestDrive}>Schedule a test drive</button><button className="secondary-button" onClick={onInquiry}>Inquire about this vehicle</button><button className="save-detail" onClick={onSave}>{saved ? '♥ Saved vehicle' : '♡ Save vehicle'}</button></div></section>
       <section className="detail-content"><article><h2>Vehicle overview</h2><p>{vehicle.summary || `Explore the Toyota ${vehicle.model} through our dealership’s vehicle catalog.`} Final pricing and availability are confirmed by our dealership team.</p></article><article><h2>Technical specifications</h2><dl><div><dt>Brand</dt><dd>Toyota</dd></div><div><dt>Model</dt><dd>{vehicle.model}</dd></div>{vehicle.year && <div><dt>Model year</dt><dd>{vehicle.year}</dd></div>}<div><dt>Category</dt><dd>{vehicle.category}</dd></div>{vehicle.seats && vehicle.seats !== '-' && <div><dt>Seating capacity</dt><dd>{vehicle.seats}</dd></div>}</dl></article>{vehicle.variants.length > 0 && <article><h2>Available variants</h2><ul>{vehicle.variants.map((v) => <li key={v}>{v}</li>)}</ul></article>}</section>
     </div>
   );

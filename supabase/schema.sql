@@ -91,6 +91,7 @@ create table public.vehicles (
               check (category in ('SUV','Sedan','Pickup','MPV','Hatchback','Van','Other')),
   seats       int,
   price       numeric(12,2),
+  catalog_source text check (catalog_source in ('zigwheels','toyota')),
   status      text not null default 'Available'
               check (status in ('Available','Reserved','In service','Sold')),
   summary     text,
@@ -111,7 +112,7 @@ create table public.units (                      -- admin "Inventory" page (stoc
 );
 
 -- What the public site may see. Runs with owner rights, so anon needs no table access.
--- Price is deliberately left out (the Figma cards don't show it).
+-- Public customers may see each displayed inventory record's price.
 create view public.public_vehicles as
   select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
          case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
@@ -119,7 +120,8 @@ create view public.public_vehicles as
          (select array_agg(distinct v2.trim_level order by v2.trim_level)
             from public.vehicles v2
            where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
-             and v2.published and v2.status in ('Available','Reserved')) as variants
+             and v2.published and v2.status in ('Available','Reserved')) as variants,
+         v.price, v.catalog_source
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved');
 

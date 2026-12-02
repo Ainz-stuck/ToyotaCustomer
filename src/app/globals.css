@@ -264,6 +264,8 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
 .portal-vehicle-card h3 { margin: 5px 0; font-size: 19px; }.portal-vehicle-card > span:not(.portal-status) { color: #777; font-size: 10px; }
 .vehicle-card-facts { display: grid; grid-template-columns: repeat(3,1fr); margin: 18px 0; border-block: 1px solid #eee; padding: 13px 0; }
 .vehicle-card-facts span { color: #888; font-size: 8px; }.vehicle-card-facts strong { display: block; margin-bottom: 3px; color: #333; font-size: 10px; }
+.vehicle-card-price { margin: 10px 0 0; font-size: 16px; font-weight: 700; }
+.vehicle-reference { display: block; margin-top: 3px; color: #96610b; font-size: 9px; }
 .portal-status { display: inline-flex; border-radius: 20px; background: #e8f5ed; padding: 5px 9px; color: #247049; font-size: 8px; font-weight: 700; text-transform: uppercase; }
 .portal-status.for-reservation, .portal-status.pending { background: #fff2d9; color: #96610b; }.portal-status.closed { background: #eee; color: #666; }
 .vehicle-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
@@ -275,6 +277,7 @@ td select { min-width: 110px; border: 1px solid var(--line); border-radius: 4px;
 .detail-hero > div > span:not(.portal-status) { display: block; margin-bottom: 16px; color: #777; font-size: 11px; }
 .detail-price { display: grid; gap: 5px; margin: 28px 0; border-block: 1px solid #e5e5e3; padding: 22px 0; }
 .detail-price small, .detail-price span { color: #888; font-size: 9px; }.detail-price strong { font-size: 24px; }
+.detail-price a { color: inherit; font-size: 10px; text-underline-offset: 3px; }
 .detail-hero .primary-button, .detail-hero .secondary-button { width: 100%; margin-bottom: 9px; }
 .save-detail { width: 100%; border: 0; background: none; padding: 10px; color: var(--red); font-size: 10px; font-weight: 700; }
 .detail-content { display: grid; gap: 20px; margin-top: 60px; }
