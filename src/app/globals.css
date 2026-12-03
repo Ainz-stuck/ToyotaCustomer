@@ -14,11 +14,13 @@
   --crimson-soft: rgba(229, 0, 34, 0.08);
   --hairline: rgba(22, 21, 20, 0.09);
   --hairline-dark: rgba(255, 255, 255, 0.12);
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
   color: var(--ink);
   background: var(--paper);
   font-family: var(--font-sans), system-ui, sans-serif;
   font-synthesis: none;
+  scrollbar-color: rgba(22, 21, 20, 0.24) transparent;
+  scrollbar-width: thin;
 }
 
 @layer base {
@@ -33,7 +35,12 @@
     color: var(--ink);
     font-family: var(--font-sans), system-ui, sans-serif;
     line-height: 1.5;
+    caret-color: var(--crimson);
     -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: rgba(229, 0, 34, 0.14);
+    color: var(--ink);
   }
   button,
   input,
@@ -101,6 +108,7 @@
 }
 
 .bezel-core {
+  overflow: hidden;
   border-radius: calc(2rem - 7px);
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 20px 54px rgba(22, 21, 20, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.95);
@@ -114,26 +122,22 @@
 }
 
 .bezel-core-dark {
+  overflow: hidden;
   border-radius: calc(2.25rem - 7px);
   background: linear-gradient(155deg, #252321 0%, #141312 100%);
   box-shadow: 0 28px 72px rgba(10, 9, 8, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.14);
 }
 
-/* Scroll interpolation reveal */
+/* Exponential ease-out from already-visible default */
 .reveal-block {
-  opacity: 0;
-  transform: translateY(34px);
-  filter: blur(6px);
-  transition:
-    transform 850ms var(--ease-spring),
-    opacity 850ms var(--ease-spring),
-    filter 850ms var(--ease-spring);
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 600ms var(--ease-out);
 }
 
 .reveal-block.is-visible {
   opacity: 1;
   transform: translateY(0);
-  filter: blur(0);
 }
 
 /* Button-in-Button CTA pills */
@@ -150,11 +154,11 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   transition:
-    transform 700ms var(--ease-spring),
-    background-color 700ms var(--ease-spring),
-    color 700ms var(--ease-spring),
-    border-color 700ms var(--ease-spring),
-    box-shadow 700ms var(--ease-spring);
+    transform 700ms var(--ease-out),
+    background-color 700ms var(--ease-out),
+    color 700ms var(--ease-out),
+    border-color 700ms var(--ease-out),
+    box-shadow 700ms var(--ease-out);
 }
 
 .cta-pill:active {
@@ -209,7 +213,7 @@
   place-items: center;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
-  transition: transform 700ms var(--ease-spring), background-color 700ms var(--ease-spring);
+  transition: transform 700ms var(--ease-out), background-color 700ms var(--ease-out);
 }
 
 .cta-pill-secondary .cta-pill-circle,
@@ -220,7 +224,7 @@
 .cta-pill-circle svg {
   width: 16px;
   height: 16px;
-  transition: transform 700ms var(--ease-spring);
+  transition: transform 700ms var(--ease-out);
 }
 
 .cta-pill:hover:not(:disabled) .cta-pill-circle {
@@ -243,10 +247,10 @@
   font-size: 13px;
   font-weight: 600;
   transition:
-    transform 700ms var(--ease-spring),
-    background-color 700ms var(--ease-spring),
-    border-color 700ms var(--ease-spring),
-    color 700ms var(--ease-spring);
+    transform 700ms var(--ease-out),
+    background-color 700ms var(--ease-out),
+    border-color 700ms var(--ease-out),
+    color 700ms var(--ease-out);
 }
 
 .primary-button:active,
@@ -404,9 +408,9 @@
   font-weight: 600;
   white-space: nowrap;
   transition:
-    transform 650ms var(--ease-spring),
-    color 650ms var(--ease-spring),
-    background-color 650ms var(--ease-spring);
+    transform 650ms var(--ease-out),
+    color 650ms var(--ease-out),
+    background-color 650ms var(--ease-out);
 }
 
 .portal-nav-desktop button:hover {
@@ -440,7 +444,7 @@
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
-  transition: transform 650ms var(--ease-spring), border-color 650ms var(--ease-spring);
+  transition: transform 650ms var(--ease-out), border-color 650ms var(--ease-out);
 }
 
 .account-trigger:hover {
@@ -463,7 +467,7 @@
 .account-trigger svg {
   width: 14px;
   height: 14px;
-  transition: transform 650ms var(--ease-spring);
+  transition: transform 650ms var(--ease-out);
 }
 
 .account-trigger[aria-expanded='true'] svg {
@@ -476,7 +480,7 @@
   right: 0;
   width: 244px;
   z-index: 38;
-  animation: dropdown-enter 450ms var(--ease-spring) both;
+  animation: dropdown-enter 450ms var(--ease-out) both;
 }
 
 @keyframes dropdown-enter {
@@ -510,7 +514,7 @@
   font-size: 13px;
   font-weight: 500;
   text-align: left;
-  transition: background-color 500ms var(--ease-spring), transform 500ms var(--ease-spring);
+  transition: background-color 500ms var(--ease-out), transform 500ms var(--ease-out);
 }
 
 .account-dropdown-inner button:hover {
@@ -540,6 +544,7 @@
 .portal-menu {
   position: relative;
   display: none;
+  flex: none;
   width: 44px;
   height: 44px;
   place-items: center;
@@ -554,7 +559,7 @@
   height: 1.5px;
   border-radius: 2px;
   background: var(--ink);
-  transition: transform 650ms var(--ease-spring), opacity 450ms var(--ease-spring);
+  transition: transform 650ms var(--ease-out), opacity 450ms var(--ease-out);
 }
 
 .portal-menu span:nth-child(1) {
@@ -591,7 +596,7 @@
   backdrop-filter: blur(28px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 550ms var(--ease-spring);
+  transition: opacity 550ms var(--ease-out);
 }
 
 .portal-drawer.is-open {
@@ -609,8 +614,8 @@
   opacity: 0;
   transform: translateY(36px);
   transition:
-    transform 650ms var(--ease-spring),
-    opacity 650ms var(--ease-spring);
+    transform 650ms var(--ease-out),
+    opacity 650ms var(--ease-out);
 }
 
 .portal-drawer.is-open .portal-drawer-item {
@@ -631,7 +636,7 @@
   font-weight: 600;
   letter-spacing: -0.03em;
   text-align: left;
-  transition: background-color 500ms var(--ease-spring), color 500ms var(--ease-spring);
+  transition: background-color 500ms var(--ease-out), color 500ms var(--ease-out);
 }
 
 .portal-drawer-item button.active {
@@ -681,37 +686,22 @@
   margin-top: 34px;
 }
 
-.portal-hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-  margin-top: 44px;
-  padding-top: 26px;
-  border-top: 1px solid var(--hairline);
-}
-
-.portal-hero-stats div strong {
-  display: block;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.portal-hero-stats div span {
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
 .hero-stage-shell {
   width: 100%;
+}
+
+.hero-vehicle-shell {
+  overflow: hidden;
+  border-radius: calc(2.25rem - 7px);
 }
 
 .hero-vehicle {
   position: relative;
   display: grid;
-  min-height: 540px;
+  min-height: 520px;
   place-content: center;
   overflow: hidden;
+  border-radius: inherit;
   color: #ffffff;
   isolation: isolate;
   background:
@@ -740,6 +730,15 @@
   text-transform: uppercase;
 }
 
+.hero-vehicle-price,
+.featured-card-price,
+.vehicle-card-price,
+.detail-price strong,
+.variant-bezel-price,
+.hero-vehicle-controls > span {
+  font-variant-numeric: tabular-nums;
+}
+
 .hero-vehicle-price {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -759,7 +758,7 @@
   padding: 58px 28px 94px;
   object-fit: contain;
   object-position: center;
-  animation: hero-vehicle-arrive 700ms var(--ease-spring) both;
+  animation: hero-vehicle-arrive 700ms var(--ease-out) both;
 }
 
 .hero-vehicle::before {
@@ -812,7 +811,7 @@
   font-weight: 700;
   line-height: 0.96;
   letter-spacing: -0.04em;
-  animation: hero-vehicle-arrive 600ms var(--ease-spring) both;
+  animation: hero-vehicle-arrive 600ms var(--ease-out) both;
 }
 
 .hero-vehicle-controls {
@@ -844,7 +843,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
-  transition: transform 550ms var(--ease-spring), background-color 550ms var(--ease-spring);
+  transition: transform 550ms var(--ease-out), background-color 550ms var(--ease-out);
 }
 
 .hero-vehicle-controls button:hover:not(:disabled) {
@@ -924,7 +923,7 @@
   height: 100%;
   flex-direction: column;
   padding: 18px;
-  transition: transform 750ms var(--ease-spring), box-shadow 750ms var(--ease-spring);
+  transition: transform 750ms var(--ease-out), box-shadow 750ms var(--ease-out);
 }
 
 .featured-bento-lead .featured-card-core {
@@ -1008,7 +1007,7 @@
   height: 100%;
   padding: 14px;
   object-fit: contain;
-  transition: transform 800ms var(--ease-spring);
+  transition: transform 800ms var(--ease-out);
 }
 
 .bezel-shell:hover .vehicle-visual.has-image img {
@@ -1100,7 +1099,7 @@
   padding: 28px;
   color: #ffffff;
   text-align: left;
-  transition: transform 700ms var(--ease-spring), background 700ms var(--ease-spring);
+  transition: transform 700ms var(--ease-out), background 700ms var(--ease-out);
 }
 
 .category-tile-button:hover {
@@ -1132,7 +1131,7 @@
   place-items: center;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.09);
-  transition: transform 700ms var(--ease-spring), background-color 700ms var(--ease-spring);
+  transition: transform 700ms var(--ease-out), background-color 700ms var(--ease-out);
 }
 
 .category-tile-button:hover .category-tile-arrow {
@@ -1275,7 +1274,7 @@
   font-size: 13px;
   font-weight: 500;
   text-align: left;
-  transition: transform 600ms var(--ease-spring), color 600ms var(--ease-spring);
+  transition: transform 600ms var(--ease-out), color 600ms var(--ease-out);
 }
 
 .portal-footer-col button:hover {
@@ -1311,7 +1310,7 @@
   color: rgba(255, 255, 255, 0.84);
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 600ms var(--ease-spring), transform 600ms var(--ease-spring);
+  transition: background-color 600ms var(--ease-out), transform 600ms var(--ease-out);
 }
 
 .staff-portal-link:hover {
@@ -1395,7 +1394,7 @@
   border-radius: 14px;
   background: var(--paper);
   padding: 0 14px;
-  transition: border-color 500ms var(--ease-spring), background-color 500ms var(--ease-spring);
+  transition: border-color 500ms var(--ease-out), background-color 500ms var(--ease-out);
 }
 
 .catalog-search-box:focus-within {
@@ -1437,7 +1436,7 @@
   font-size: 14px;
   font-weight: 400;
   text-transform: none;
-  transition: border-color 500ms var(--ease-spring), background-color 500ms var(--ease-spring);
+  transition: border-color 500ms var(--ease-out), background-color 500ms var(--ease-out);
 }
 
 .portal-form-grid textarea {
@@ -1474,10 +1473,10 @@
   font-size: 12px;
   font-weight: 600;
   transition:
-    transform 600ms var(--ease-spring),
-    background-color 600ms var(--ease-spring),
-    color 600ms var(--ease-spring),
-    border-color 600ms var(--ease-spring);
+    transform 600ms var(--ease-out),
+    background-color 600ms var(--ease-out),
+    color 600ms var(--ease-out),
+    border-color 600ms var(--ease-out);
 }
 
 .catalog-pill:hover {
@@ -1519,7 +1518,7 @@
   height: 100%;
   flex-direction: column;
   padding: 16px;
-  transition: transform 750ms var(--ease-spring), box-shadow 750ms var(--ease-spring);
+  transition: transform 750ms var(--ease-out), box-shadow 750ms var(--ease-out);
 }
 
 .save-button {
@@ -1535,7 +1534,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink-muted);
-  transition: transform 600ms var(--ease-spring), color 600ms var(--ease-spring), border-color 600ms var(--ease-spring);
+  transition: transform 600ms var(--ease-out), color 600ms var(--ease-out), border-color 600ms var(--ease-out);
 }
 
 .save-button:hover {
@@ -1640,7 +1639,7 @@
   color: var(--ink-muted);
   font-size: 13px;
   font-weight: 600;
-  transition: color 500ms var(--ease-spring), transform 500ms var(--ease-spring);
+  transition: color 500ms var(--ease-out), transform 500ms var(--ease-out);
 }
 
 .breadcrumb-button:hover {
@@ -1883,9 +1882,9 @@
   border: 1px solid rgba(22, 21, 20, 0.075);
   background: rgba(22, 21, 20, 0.03);
   transition:
-    border-color 650ms var(--ease-spring),
-    background-color 650ms var(--ease-spring),
-    transform 650ms var(--ease-spring);
+    border-color 650ms var(--ease-out),
+    background-color 650ms var(--ease-out),
+    transform 650ms var(--ease-out);
 }
 
 .variant-bezel-shell.is-active {
@@ -1908,9 +1907,9 @@
   color: var(--ink);
   text-align: left;
   transition:
-    transform 700ms var(--ease-spring),
-    box-shadow 700ms var(--ease-spring),
-    background-color 700ms var(--ease-spring);
+    transform 700ms var(--ease-out),
+    box-shadow 700ms var(--ease-out),
+    background-color 700ms var(--ease-out);
 }
 
 .variant-bezel-core:hover {
@@ -1946,9 +1945,9 @@
   background: var(--paper-muted);
   color: var(--ink-muted);
   transition:
-    transform 700ms var(--ease-spring),
-    background-color 700ms var(--ease-spring),
-    color 700ms var(--ease-spring);
+    transform 700ms var(--ease-out),
+    background-color 700ms var(--ease-out),
+    color 700ms var(--ease-out);
 }
 
 .variant-bezel-badge svg {
@@ -2080,7 +2079,7 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 500ms var(--ease-spring), background-color 500ms var(--ease-spring);
+  transition: border-color 500ms var(--ease-out), background-color 500ms var(--ease-out);
 }
 
 .choice-grid label:hover {
@@ -2272,7 +2271,7 @@
   font-size: 13px;
   font-weight: 600;
   text-align: left;
-  transition: background-color 500ms var(--ease-spring), color 500ms var(--ease-spring);
+  transition: background-color 500ms var(--ease-out), color 500ms var(--ease-out);
 }
 
 .profile-aside-core button:hover {
@@ -2587,7 +2586,7 @@
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 600;
-  transition: color 500ms var(--ease-spring), transform 500ms var(--ease-spring);
+  transition: color 500ms var(--ease-out), transform 500ms var(--ease-out);
 }
 
 .auth-exit:hover {
@@ -2781,7 +2780,7 @@
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 500ms var(--ease-spring), color 500ms var(--ease-spring);
+  transition: background-color 500ms var(--ease-out), color 500ms var(--ease-out);
 }
 
 .auth-type-picker button.active {
@@ -2869,10 +2868,21 @@
   }
   .portal-header {
     height: 62px;
-    padding: 0 8px 0 16px;
+    gap: 8px;
+    padding: 0 8px 0 14px;
   }
   .portal-brand-button small {
     display: none;
+  }
+  .header-signin-pill {
+    min-height: 40px;
+    gap: 8px;
+    padding: 3px 3px 3px 12px;
+    font-size: 11px;
+  }
+  .header-signin-pill .cta-pill-circle {
+    width: 32px;
+    height: 32px;
   }
   .portal-hero,
   .portal-section,
@@ -2985,12 +2995,8 @@
   *,
   *::before,
   *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .reveal-block {
-    opacity: 1 !important;
-    transform: none !important;
-    filter: none !important;
+    animation-name: none !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 120ms !important;
   }
 }

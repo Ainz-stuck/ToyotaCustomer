@@ -317,6 +317,11 @@ function PortalFooter({
   onNavigate: (page: CustomerPage) => void;
   onStaffPortal?: () => void;
 }) {
+  const [year, setYear] = useState(2026);
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setYear(new Date().getFullYear()));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
   const photoCredits = [
     ['Fortuner — Matti Blume', 'https://commons.wikimedia.org/wiki/File:Toyota_Fortuner,_Cape_Town_(P1060077).jpg'],
     ['Vios — Ethan Llamas', 'https://commons.wikimedia.org/wiki/File:2022_Toyota_Vios_GR-S_20221010.jpg'],
@@ -349,7 +354,7 @@ function PortalFooter({
 
         <div className="portal-footer-bottom">
           <p className="portal-copyright">
-            © {new Date().getFullYear()} {DEALERSHIP_NAME}. All rights reserved.
+            © {year} {DEALERSHIP_NAME}. All rights reserved.
           </p>
           {onStaffPortal && (
             <button type="button" className="staff-portal-link" onClick={onStaffPortal}>
@@ -384,15 +389,21 @@ function VehicleVisual({
   model,
   imageUrl,
   compact = false,
+  eager = false,
 }: {
   model: string;
   imageUrl?: string | null;
   compact?: boolean;
+  eager?: boolean;
 }) {
   if (imageUrl) {
     return (
       <div className={`vehicle-visual has-image ${compact ? 'compact' : ''}`}>
-        <img src={imageUrl} alt={`Representative photo for Toyota ${model}`} loading="lazy" />
+        <img
+          src={imageUrl}
+          alt={`Representative photo for Toyota ${model}`}
+          loading={eager ? 'eager' : 'lazy'}
+        />
       </div>
     );
   }
@@ -544,7 +555,6 @@ function HomePage({
     <>
       <section className="portal-hero">
         <div className="portal-hero-copy">
-          <p className="eyebrow">Discover Toyota</p>
           <h1>
             Find the Toyota that <em className="serif-accent">moves</em> you.
           </h1>
@@ -558,27 +568,9 @@ function HomePage({
               Book a test drive
             </CtaPill>
           </div>
-          <div className="portal-hero-stats">
-            <div>
-              <strong>
-                {vehicles.length} {vehicles.length === 1 ? 'Model' : 'Models'}
-              </strong>
-              <span>Current showroom lineup</span>
-            </div>
-            <div>
-              <strong>
-                {categories.length} {categories.length === 1 ? 'Category' : 'Categories'}
-              </strong>
-              <span>From sedans to off-roaders</span>
-            </div>
-            <div>
-              <strong>Same-Week</strong>
-              <span>Concierge test-drive slots</span>
-            </div>
-          </div>
         </div>
 
-        <Bezel dark className="hero-stage-shell">
+        <Bezel dark className="hero-stage-shell" coreClassName="hero-vehicle-shell">
           <div
             className={`hero-vehicle ${activeVehicle?.imageUrl ? 'has-image' : ''}`}
             role="group"
@@ -596,6 +588,8 @@ function HomePage({
                 key={activeVehicle.id}
                 src={activeVehicle.imageUrl}
                 alt={`Representative photo for Toyota ${activeVehicle.model}`}
+                loading="eager"
+                fetchPriority="high"
               />
             ) : (
               <div className="hero-fallback-emblem">
@@ -606,7 +600,7 @@ function HomePage({
             <div className="hero-vehicle-caption">
               <div className="hero-vehicle-caption-meta">
                 {activeVehicle && <small>{activeVehicle.category}</small>}
-                <b key={activeVehicle?.id}>{activeVehicle?.model.toUpperCase() ?? ''}</b>
+                <b key={activeVehicle?.id}>{activeVehicle?.model.toUpperCase() ?? 'LOADING LINEUP'}</b>
               </div>
               {vehicles.length > 1 && (
                 <div className="hero-vehicle-controls">
@@ -648,7 +642,6 @@ function HomePage({
         <Reveal>
           <div className="portal-section-heading">
             <div>
-              <p className="eyebrow">Our collection</p>
               <h2>
                 Explore <em className="serif-accent">featured</em> vehicles
               </h2>
@@ -667,7 +660,7 @@ function HomePage({
               className={index === 0 ? 'featured-bento-lead' : 'featured-bento-side'}
             >
               <Bezel coreClassName="featured-card-core">
-                <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
+                <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} eager />
                 <div className="featured-card-body">
                   <div className="featured-card-meta">
                     <span className="featured-card-category">{vehicle.category}</span>
@@ -689,7 +682,6 @@ function HomePage({
         <div className="category-section-inner">
           <Reveal>
             <div className="category-section-head">
-              <p className="eyebrow eyebrow-dark">Find your match</p>
               <h2>
                 Explore by <em className="serif-accent">category</em>
               </h2>
@@ -698,11 +690,13 @@ function HomePage({
           </Reveal>
 
           <div className="category-bento">
-            {categories.map((category, index) => (
+            {categories.map((category, index) => {
+              const isTrailingPair = categories.length === 7 && index >= 5;
+              return (
               <Reveal
                 key={category.name}
                 delayMs={index * 60}
-                className={`category-tile-shell ${index < 2 ? 'is-wide' : ''}`}
+                className={`category-tile-shell ${index < 2 || isTrailingPair ? 'is-wide' : ''}`}
               >
                 <Bezel dark>
                   <button
@@ -725,7 +719,8 @@ function HomePage({
                   </button>
                 </Bezel>
               </Reveal>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -740,7 +735,6 @@ function HomePage({
               </div>
             </div>
             <div className="experience-copy">
-              <p className="eyebrow">Experience Toyota</p>
               <h2>
                 See it. Feel it. <em className="serif-accent">Drive</em> it.
               </h2>
@@ -800,7 +794,6 @@ function CatalogPage({
   return (
     <div className="portal-page">
       <section className="portal-page-heading">
-        <p className="eyebrow">Find your Toyota</p>
         <h1>
           Explore our <em className="serif-accent">vehicles</em>
         </h1>
@@ -1084,7 +1077,6 @@ function VehicleDetailsPage({
               <article>
                 <div className="detail-variants-head">
                   <div>
-                    <p className="eyebrow">Lineup Comparison</p>
                     <h2>Available variants ({vehicle.variants.length})</h2>
                   </div>
                   <span>Select a variant to update pricing and pre-fill your test drive.</span>
@@ -1294,7 +1286,6 @@ function TestDrivePage({
   return (
     <div className="portal-page">
       <section className="portal-page-heading">
-        <p className="eyebrow">Experience Toyota</p>
         <h1>
           Schedule your <em className="serif-accent">test drive</em>
         </h1>
@@ -1398,7 +1389,6 @@ function TestDrivePage({
 function AccountHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <section className="portal-page-heading">
-      <p className="eyebrow">Customer account</p>
       <h1>{title}</h1>
       <span>{subtitle}</span>
     </section>
@@ -1887,7 +1877,6 @@ function HelpPage() {
     <div className="portal-page">
       <Bezel dark>
         <section className="help-hero-core">
-          <p className="eyebrow eyebrow-dark">Customer assistance center</p>
           <h1>
             How can we <em className="serif-accent">help</em> you?
           </h1>
@@ -2040,7 +2029,7 @@ export function CustomerPortal({
   }
 
   let content: ReactNode;
-  const vehiclePages: CustomerPage[] = ['home', 'vehicles', 'details', 'test-drive', 'saved'];
+  const vehiclePages: CustomerPage[] = ['vehicles', 'details', 'test-drive', 'saved'];
   if (vehicleLoadError && vehiclePages.includes(page)) {
     content = (
       <div className="portal-page" role="alert">
@@ -2049,8 +2038,10 @@ export function CustomerPortal({
     );
   } else if (!vehiclesLoaded && vehiclePages.includes(page)) {
     content = (
-      <div className="portal-page" role="status">
-        Loading Toyota vehicles…
+      <div className="portal-page portal-loading-state" role="status">
+        <Bezel coreClassName="portal-empty">
+          <p>Loading Toyota vehicles…</p>
+        </Bezel>
       </div>
     );
   } else if (page === 'vehicles') {
