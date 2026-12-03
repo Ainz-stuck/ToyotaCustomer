@@ -46,6 +46,7 @@ export default function CustomerApp() {
   return (
     <CustomerPortal
       isCustomer={!!email}
+      customerEmail={email}
       logoutError={logoutError}
       onSignIn={() => {
         setAuthStart('sign-in');

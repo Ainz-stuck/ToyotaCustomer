@@ -26,7 +26,6 @@ import {
   IconSearch,
   IconUser,
 } from './Icons';
-import { Reveal } from './Reveal';
 
 export type CustomerPage =
   | 'home'
@@ -639,86 +638,78 @@ function HomePage({
       </section>
 
       <section className="portal-section">
-        <Reveal>
-          <div className="portal-section-heading">
-            <div>
-              <h2>
-                Explore <em className="serif-accent">featured</em> vehicles
-              </h2>
-            </div>
-            <CtaPill variant="secondary" onClick={() => onNavigate('vehicles')}>
-              View all vehicles
-            </CtaPill>
+        <div className="portal-section-heading">
+          <div>
+            <h2>
+              Explore <em className="serif-accent">featured</em> vehicles
+            </h2>
           </div>
-        </Reveal>
+          <CtaPill variant="secondary" onClick={() => onNavigate('vehicles')}>
+            View all vehicles
+          </CtaPill>
+        </div>
 
         <div className="featured-bento">
           {vehicles.slice(0, 3).map((vehicle, index) => (
-            <Reveal
+            <Bezel
               key={vehicle.id}
-              delayMs={index * 80}
               className={index === 0 ? 'featured-bento-lead' : 'featured-bento-side'}
+              coreClassName="featured-card-core"
             >
-              <Bezel coreClassName="featured-card-core">
-                <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} eager />
-                <div className="featured-card-body">
-                  <div className="featured-card-meta">
-                    <span className="featured-card-category">{vehicle.category}</span>
-                    <span className="featured-card-price">{formatVehiclePriceLabel(vehicle)}</span>
-                  </div>
-                  <h3>Toyota {vehicle.model}</h3>
-                  <p>{vehicle.summary}</p>
-                  <CtaPill variant="secondary" onClick={() => onSelect(vehicle)}>
-                    View details
-                  </CtaPill>
+              <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} eager />
+              <div className="featured-card-body">
+                <div className="featured-card-meta">
+                  <span className="featured-card-category">{vehicle.category}</span>
+                  <span className="featured-card-price">{formatVehiclePriceLabel(vehicle)}</span>
                 </div>
-              </Bezel>
-            </Reveal>
+                <h3>Toyota {vehicle.model}</h3>
+                <p>{vehicle.summary}</p>
+                <CtaPill variant="secondary" onClick={() => onSelect(vehicle)}>
+                  View details
+                </CtaPill>
+              </div>
+            </Bezel>
           ))}
         </div>
       </section>
 
       <section className="category-section">
         <div className="category-section-inner">
-          <Reveal>
-            <div className="category-section-head">
-              <h2>
-                Explore by <em className="serif-accent">category</em>
-              </h2>
-              <p>Select a body style tailored to daily commutes, family journeys, or commercial utility.</p>
-            </div>
-          </Reveal>
+          <div className="category-section-head">
+            <h2>
+              Explore by <em className="serif-accent">category</em>
+            </h2>
+            <p>Select a body style tailored to daily commutes, family journeys, or commercial utility.</p>
+          </div>
 
           <div className="category-bento">
             {categories.map((category, index) => {
               const isTrailingPair = categories.length === 7 && index >= 5;
               return (
-              <Reveal
+              <Bezel
                 key={category.name}
-                delayMs={index * 60}
+                dark
                 className={`category-tile-shell ${index < 2 || isTrailingPair ? 'is-wide' : ''}`}
               >
-                <Bezel dark>
-                  <button
-                    type="button"
-                    className="category-tile-button"
-                    onClick={() => onCategory(category.name)}
-                  >
-                    <div className="category-tile-top">
-                      <span className="category-tile-count">
-                        {category.count} {category.count === 1 ? 'model' : 'models'}
-                      </span>
-                      <span className="category-tile-arrow" aria-hidden="true">
-                        <IconArrowUpRight />
-                      </span>
-                    </div>
-                    <div className="category-tile-bottom">
-                      <strong>{category.name}</strong>
-                      <span>Explore Toyota {category.name.toLowerCase()} models</span>
-                    </div>
-                  </button>
-                </Bezel>
-              </Reveal>
+                <button
+                  type="button"
+                  className="category-tile-button"
+                  onClick={() => onCategory(category.name)}
+                >
+                  <div className="category-tile-top">
+                    <span className="category-tile-count">
+                      {category.count} {category.count === 1 ? 'model' : 'models'}
+                    </span>
+                    <span className="category-tile-arrow" aria-hidden="true">
+                      <IconArrowUpRight />
+                    </span>
+                  </div>
+                  <div className="category-tile-bottom">
+                    <strong>{category.name}</strong>
+                    <span>Explore Toyota {category.name.toLowerCase()} models</span>
+                  </div>
+                </button>
+              </Bezel>
               );
             })}
           </div>
@@ -726,26 +717,24 @@ function HomePage({
       </section>
 
       <section className="experience-section">
-        <Reveal>
-          <Bezel coreClassName="experience-banner">
-            <div className="experience-art">
-              <div className="experience-art-mark">
-                <span>T</span>
-                <small>Showroom Concierge</small>
-              </div>
+        <Bezel coreClassName="experience-banner">
+          <div className="experience-art">
+            <div className="experience-art-mark">
+              <span>T</span>
+              <small>Showroom Concierge</small>
             </div>
-            <div className="experience-copy">
-              <h2>
-                See it. Feel it. <em className="serif-accent">Drive</em> it.
-              </h2>
-              <p>
-                Submit a test drive request in under a minute and coordinate your preferred time slot with our
-                dealership team.
-              </p>
-              <CtaPill onClick={() => onNavigate('test-drive')}>Schedule a test drive</CtaPill>
-            </div>
-          </Bezel>
-        </Reveal>
+          </div>
+          <div className="experience-copy">
+            <h2>
+              See it. Feel it. <em className="serif-accent">Drive</em> it.
+            </h2>
+            <p>
+              Submit a test drive request in under a minute and coordinate your preferred time slot with our
+              dealership team.
+            </p>
+            <CtaPill onClick={() => onNavigate('test-drive')}>Schedule a test drive</CtaPill>
+          </div>
+        </Bezel>
       </section>
     </>
   );
@@ -924,11 +913,15 @@ function VehicleDetailsPage({
       </button>
 
       <section className="detail-hero">
-        <Bezel coreClassName="detail-visual-core">
-          <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} />
+        <Bezel className="detail-hero-bezel" coreClassName="detail-visual-core">
+          <VehicleVisual model={vehicle.model} imageUrl={vehicle.imageUrl} eager />
+          <div className="detail-visual-caption">
+            <span>Toyota {vehicle.model}</span>
+            <small>{activeVariant || vehicle.category}</small>
+          </div>
         </Bezel>
 
-        <Bezel coreClassName="detail-summary-core">
+        <Bezel className="detail-hero-bezel" coreClassName="detail-summary-core">
           <p className="eyebrow">{vehicle.category}</p>
           <h1>Toyota {vehicle.model}</h1>
           {vehicle.year && <span className="detail-year-label">Model Year {vehicle.year}</span>}
@@ -1017,23 +1010,27 @@ function VehicleDetailsPage({
       </section>
 
       <section className="detail-content">
-        <Reveal className="detail-card-overview">
-          <Bezel coreClassName="detail-card-core">
-            <article>
+        <Bezel className="detail-card-band" coreClassName="detail-card-core">
+          <div className="detail-overview-specs">
+            <article className="detail-overview-col">
               <h2>Vehicle overview</h2>
               <p>
                 {vehicle.summary || `Explore the Toyota ${vehicle.model} through our dealership’s vehicle catalog.`}{' '}
                 Final pricing and availability are confirmed by our dealership team.
               </p>
+              {specSource && (
+                <p className="detail-spec-source">
+                  Reference specifications checked Dec 2, 2026. Source:{' '}
+                  <a href={specSource.url} target="_blank" rel="noreferrer">
+                    {specSource.label}
+                  </a>
+                </p>
+              )}
             </article>
-          </Bezel>
-        </Reveal>
 
-        <Reveal delayMs={70} className="detail-card-specs">
-          <Bezel coreClassName="detail-card-core">
-            <article>
+            <article className="detail-specs-col">
               <h2>Technical specifications</h2>
-              <dl>
+              <dl className="detail-spec-ledger">
                 <div>
                   <dt>Brand</dt>
                   <dd>Toyota</dd>
@@ -1058,41 +1055,50 @@ function VehicleDetailsPage({
                     <dd>{vehicle.seats}</dd>
                   </div>
                 )}
+                {activeVariant && (
+                  <div>
+                    <dt>Selected variant</dt>
+                    <dd>{activeVariant}</dd>
+                  </div>
+                )}
+                {activeVariantObj?.transmission && (
+                  <div>
+                    <dt>Transmission</dt>
+                    <dd>{activeVariantObj.transmission}</dd>
+                  </div>
+                )}
+                {activeVariantObj?.engine && (
+                  <div className="is-wide">
+                    <dt>Engine</dt>
+                    <dd>{activeVariantObj.engine}</dd>
+                  </div>
+                )}
               </dl>
-              {specSource && (
-                <p className="detail-spec-source">
-                  Reference specifications checked Dec 2, 2026. Source:{' '}
-                  <a href={specSource.url} target="_blank" rel="noreferrer">
-                    {specSource.label}
-                  </a>
-                </p>
-              )}
             </article>
-          </Bezel>
-        </Reveal>
+          </div>
+        </Bezel>
 
         {vehicle.variants.length > 0 && (
-          <Reveal delayMs={120} className="detail-card-variants">
-            <Bezel coreClassName="detail-card-core">
-              <article>
-                <div className="detail-variants-head">
-                  <div>
-                    <h2>Available variants ({vehicle.variants.length})</h2>
-                  </div>
-                  <span>Select a variant to update pricing and pre-fill your test drive.</span>
+          <Bezel className="detail-card-variants" coreClassName="detail-card-core">
+            <article>
+              <div className="detail-variants-head">
+                <div>
+                  <h2>Available variants ({vehicle.variants.length})</h2>
                 </div>
-                <div className="variant-cards-grid">
-                  {(vehicle.variantDetails.length > 0
-                    ? vehicle.variantDetails
-                    : vehicle.variants.map((name) => ({ name, price: vehicle.price, engine: null, transmission: null }))
-                  ).map((variant) => {
-                    const isSelected = activeVariant === variant.name;
-                    return (
-                      <div key={variant.name} className={`variant-bezel-shell ${isSelected ? 'is-active' : ''}`}>
-                        <button
-                          type="button"
-                          className="variant-bezel-core"
-                          aria-pressed={isSelected}
+                <span>Select a variant to update pricing and pre-fill your test drive.</span>
+              </div>
+              <div className="variant-cards-grid">
+                {(vehicle.variantDetails.length > 0
+                  ? vehicle.variantDetails
+                  : vehicle.variants.map((name) => ({ name, price: vehicle.price, engine: null, transmission: null }))
+                ).map((variant) => {
+                  const isSelected = activeVariant === variant.name;
+                  return (
+                    <div key={variant.name} className={`variant-bezel-shell ${isSelected ? 'is-active' : ''}`}>
+                      <button
+                        type="button"
+                        className="variant-bezel-core"
+                        aria-pressed={isSelected}
                           onClick={() => onSelectVariant(variant.name)}
                         >
                           <div className="variant-bezel-top">
@@ -1128,8 +1134,7 @@ function VehicleDetailsPage({
                 </div>
               </article>
             </Bezel>
-          </Reveal>
-        )}
+          )}
       </section>
     </div>
   );
@@ -1929,17 +1934,20 @@ function HelpPage() {
 
 export function CustomerPortal({
   isCustomer,
+  customerEmail = null,
   logoutError,
   onSignIn,
   onStaffPortal,
   onLogout,
 }: {
   isCustomer: boolean;
+  customerEmail?: string | null;
   logoutError: string;
   onSignIn: () => void;
   onStaffPortal?: () => void;
   onLogout: () => void | Promise<void>;
 }) {
+  const accountKey = isCustomer ? (customerEmail ?? '__customer__') : '';
   const [page, setPage] = useState<CustomerPage>('home');
   const [bookingAttempt, setBookingAttempt] = useState(0);
   const [vehicles, setVehicles] = useState<PortalVehicle[]>([]);
@@ -1948,12 +1956,27 @@ export function CustomerPortal({
   const [selected, setSelected] = useState<PortalVehicle | null>(null);
   const [selectedVariant, setSelectedVariant] = useState('');
   const selectedVehicle = selected ?? vehicles[0];
-  const [savedState, setSavedIds] = useState<string[]>([]);
-  const [savedLoaded, setSavedLoaded] = useState(false);
-  const [savedLoadError, setSavedLoadError] = useState<{ customer: boolean; message: string } | null>(null);
-  const [identityError, setIdentityError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const savedIds = isCustomer ? savedState : [];
+  const [savedAccount, setSavedAccount] = useState<{
+    key: string;
+    ids: string[];
+    loaded: boolean;
+    error: string;
+  }>({ key: '', ids: [], loaded: false, error: '' });
+  const [identityAccount, setIdentityAccount] = useState<{
+    key: string;
+    initials: string;
+    error: string;
+  }>({ key: '', initials: '', error: '' });
+  const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
+    key: '',
+    message: '',
+  });
+  const savedIds = isCustomer && savedAccount.key === accountKey ? savedAccount.ids : [];
+  const savedLoaded = isCustomer && savedAccount.key === accountKey && savedAccount.loaded;
+  const savedLoadError = isCustomer && savedAccount.key === accountKey ? savedAccount.error : '';
+  const initials = isCustomer && identityAccount.key === accountKey ? identityAccount.initials : '';
+  const identityError = isCustomer && identityAccount.key === accountKey ? identityAccount.error : '';
+  const actionError = actionErrorState.key === accountKey ? actionErrorState.message : '';
 
   useEffect(() => {
     api
@@ -1970,32 +1993,45 @@ export function CustomerPortal({
 
   useEffect(() => {
     if (!isCustomer) return;
+    let active = true;
     api
       .listSaved()
       .then((items) => {
-        setSavedIds(items);
-        setSavedLoaded(true);
-        setSavedLoadError(null);
+        if (!active) return;
+        setSavedAccount({ key: accountKey, ids: items, loaded: true, error: '' });
       })
       .catch((error: Error) => {
-        setSavedLoaded(true);
-        setSavedLoadError({ customer: true, message: error.message });
+        if (!active) return;
+        setSavedAccount({ key: accountKey, ids: [], loaded: true, error: error.message });
       });
-  }, [isCustomer]);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey]);
 
   const [catalogCategory, setCatalogCategory] = useState('All');
-  const [initials, setInitials] = useState('');
 
   useEffect(() => {
     if (!isCustomer) return;
+    let active = true;
     api
       .getProfile()
       .then((p) => {
-        setInitials(((p.firstName[0] ?? '') + (p.lastName[0] ?? '')).toUpperCase());
-        setIdentityError('');
+        if (!active) return;
+        setIdentityAccount({
+          key: accountKey,
+          initials: ((p.firstName[0] ?? '') + (p.lastName[0] ?? '')).toUpperCase(),
+          error: '',
+        });
       })
-      .catch((error: Error) => setIdentityError(error.message));
-  }, [isCustomer]);
+      .catch((error: Error) => {
+        if (!active) return;
+        setIdentityAccount({ key: accountKey, initials: '', error: error.message });
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey]);
 
   function protectedNavigate(nextPage: CustomerPage) {
     const protectedPages: CustomerPage[] = ['test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
@@ -2020,11 +2056,25 @@ export function CustomerPortal({
       return;
     }
     const on = !savedIds.includes(id);
-    setActionError('');
-    setSavedIds((ids) => (on ? [...ids, id] : ids.filter((i) => i !== id)));
+    setActionErrorState({ key: accountKey, message: '' });
+    setSavedAccount((prev) => {
+      const current = prev.key === accountKey ? prev.ids : [];
+      return {
+        key: accountKey,
+        ids: on ? [...current, id] : current.filter((i) => i !== id),
+        loaded: true,
+        error: '',
+      };
+    });
     api.setSaved(id, on).catch((error: Error) => {
-      setSavedIds((ids) => (on ? ids.filter((i) => i !== id) : [...ids, id]));
-      setActionError(error.message);
+      setSavedAccount((prev) => {
+        if (prev.key !== accountKey) return prev;
+        return {
+          ...prev,
+          ids: on ? prev.ids.filter((i) => i !== id) : [...prev.ids, id],
+        };
+      });
+      setActionErrorState({ key: accountKey, message: error.message });
     });
   }
 
@@ -2094,15 +2144,15 @@ export function CustomerPortal({
   } else if (isCustomer && ['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
     content = (
       <AccountPage
-        key={page}
+        key={`${accountKey}-${page}`}
         vehicles={vehicles}
         page={page}
         onNavigate={protectedNavigate}
         onChoose={chooseVehicle}
         savedIds={savedIds}
         onRemoveSaved={toggleSaved}
-        savedLoadError={savedLoadError?.customer === isCustomer ? savedLoadError.message : ''}
-        savedLoading={isCustomer && !savedLoaded}
+        savedLoadError={savedLoadError}
+        savedLoading={!savedLoaded}
       />
     );
   } else if (page === 'help') {

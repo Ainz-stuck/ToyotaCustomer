@@ -12,13 +12,13 @@ export const toyotaVariantCatalog = {
     {
       "name": "1.3 E M/T",
       "price": 916000,
-      "engine": "Hybrid, 4-Cylinder, In-line, 16-Valve, Dual VVT-i",
-      "transmission": "CVT"
+      "engine": "1NR-VE 4-Cylinder, In-line, 16-Valve DOHC with Dual VVT-i",
+      "transmission": "5-speed MT"
     },
     {
       "name": "1.3 E CVT",
       "price": 980000,
-      "engine": "Hybrid, 4-Cylinder, In-line, 16-Valve, Dual VVT-i",
+      "engine": "1NR-VE 4-Cylinder, In-line, 16-Valve DOHC with Dual VVT-i",
       "transmission": "CVT"
     },
     {
@@ -530,7 +530,7 @@ export const toyotaVariantCatalog = {
     {
       "name": "2.0 Utility Van Gas M/T",
       "price": 1025000,
-      "engine": "4 Cylinder In-line Type DOHC, 16-Valve w/ 6-Speed A/T",
+      "engine": "1TR-FE 4-Cylinder, In-line, 16-Valve DOHC",
       "transmission": "5MT"
     },
     {
