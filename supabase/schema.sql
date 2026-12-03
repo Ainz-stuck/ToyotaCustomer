@@ -98,6 +98,8 @@ create table public.vehicles (
               check (status in ('Available','Reserved','In service','Sold')),
   summary     text,
   image_url   text,
+  variant_details jsonb not null default '[]'::jsonb
+              constraint vehicles_variant_details_array check (jsonb_typeof(variant_details) = 'array'),
   published   boolean not null default true,   -- show on the customer site
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
@@ -119,10 +121,16 @@ create view public.public_vehicles with (security_invoker = true) as
   select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
          case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
          -- every trim offered for this model/year (drives the test-drive variant choices)
-         (select array_agg(distinct v2.trim_level order by v2.trim_level)
-            from public.vehicles v2
-           where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
-             and v2.published and v2.status in ('Available','Reserved')) as variants,
+         coalesce(
+           (select array_agg(elem->>'name')
+              from jsonb_array_elements(v.variant_details) as elem
+             where coalesce(elem->>'name', '') <> ''),
+           (select array_agg(distinct v2.trim_level order by v2.trim_level)
+              from public.vehicles v2
+             where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
+               and v2.published and v2.status in ('Available','Reserved'))
+         ) as variants,
+         v.variant_details,
          v.price, v.catalog_source, v.spec_source
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved');
@@ -456,7 +464,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.public_vehicles to anon, authenticated;
 revoke all on table public.vehicles from anon, public;
 grant select (id, model, trim_level, year, category, seats, summary, image_url, status,
-              published, price, catalog_source, spec_source) on public.vehicles to anon;
+              published, price, catalog_source, spec_source, variant_details) on public.vehicles to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 revoke insert on public.test_drives from anon;
 revoke all on public.activity_log from authenticated;

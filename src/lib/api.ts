@@ -1,9 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { normalizeInquirySubject } from './inquiry-validation.mjs';
 import { getSupabaseConfig } from './supabase-config.mjs';
+import { toyotaVariantCatalog, type VehicleVariant } from './vehicle-variants.mjs';
+
+export type { VehicleVariant };
 
 // ---- Types the UI uses ----
-export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; price: number | null; catalogSource: 'zigwheels' | 'toyota' | null; specSource: 'zigwheels' | 'toyota' | null; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[] };
+export type PortalVehicle = { id: string; model: string; category: string; year: number | null; seats: string; price: number | null; catalogSource: 'zigwheels' | 'toyota' | null; specSource: 'zigwheels' | 'toyota' | null; availability: 'Available' | 'For Reservation'; summary: string; imageUrl: string | null; variants: string[]; variantDetails: VehicleVariant[] };
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
@@ -100,13 +103,33 @@ const toyotaModels: {
   { id: 'yaris-cross', model: 'Yaris Cross', category: 'SUV', year: 2026, seats: '5', price: 1210000, catalogSource: 'zigwheels', summary: '1.5L gasoline or hybrid, CVT, 5 seats, 90-105 hp.' },
   { id: 'zenix', model: 'Zenix', category: 'MPV', year: 2026, seats: '7', price: 1676000, catalogSource: 'zigwheels', summary: '2.0L gasoline or hybrid, CVT, 7 seats, 150-174 hp.' },
 ];
-const mockVehicles: PortalVehicle[] = toyotaModels.map((v) => ({
-  ...v,
-  specSource: v.catalogSource,
-  availability: 'For Reservation',
-  imageUrl: vehiclePhotoFor(v.model),
-  variants: [],
-}));
+const mockVehicles: PortalVehicle[] = toyotaModels.map((v) => {
+  const variantDetails = toyotaVariantCatalog[v.id] ?? [];
+  return {
+    ...v,
+    specSource: v.catalogSource,
+    availability: 'For Reservation',
+    imageUrl: vehiclePhotoFor(v.model),
+    variants: variantDetails.map((variant) => variant.name),
+    variantDetails,
+  };
+});
+
+function parseVariantDetails(raw: unknown, fallbackNames: string[], fallbackPrice: number | null): VehicleVariant[] {
+  if (Array.isArray(raw)) {
+    const parsed = raw
+      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null && typeof (item as Record<string, unknown>).name === 'string')
+      .map((item) => ({
+        name: String(item.name).trim(),
+        price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : null,
+        engine: typeof item.engine === 'string' && item.engine.trim() ? item.engine.trim() : null,
+        transmission: typeof item.transmission === 'string' && item.transmission.trim() ? item.transmission.trim() : null,
+      }))
+      .filter((item) => item.name.length > 0);
+    if (parsed.length > 0) return parsed;
+  }
+  return fallbackNames.map((name) => ({ name, price: fallbackPrice, engine: null, transmission: null }));
+}
 const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
@@ -163,7 +186,13 @@ export const api = {
   async listVehicles(): Promise<PortalVehicle[]> {
     if (!sb) return mockVehicles;
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);
-    return (data ?? []).map((v) => ({ id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price: v.price == null ? null : Number(v.price), catalogSource: v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null, specSource: v.spec_source === 'toyota' || v.spec_source === 'zigwheels' ? v.spec_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants: Array.isArray(v.variants) ? v.variants : [] }));
+    return (data ?? []).map((v) => {
+      const price = v.price == null ? null : Number(v.price);
+      const rawNames = Array.isArray(v.variants) ? v.variants.filter((name: unknown): name is string => typeof name === 'string') : [];
+      const variantDetails = parseVariantDetails(v.variant_details, rawNames, price);
+      const variants = variantDetails.length > 0 ? variantDetails.map((variant) => variant.name) : rawNames;
+      return { id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price, catalogSource: v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null, specSource: v.spec_source === 'toyota' || v.spec_source === 'zigwheels' ? v.spec_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants, variantDetails };
+    });
   },
 
   // ----- test drives -----

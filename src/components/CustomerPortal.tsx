@@ -938,6 +938,12 @@ function VehicleDetailsPage({
     selectedVariant && vehicle.variants.includes(selectedVariant)
       ? selectedVariant
       : vehicle.variants[0] ?? '';
+  const activeVariantObj = vehicle.variantDetails.find((v) => v.name === activeVariant) ?? null;
+  const displayedPrice = activeVariantObj?.price ?? vehicle.price;
+  const formattedPrice =
+    displayedPrice === null && vehicle.catalogSource
+      ? 'Price not announced'
+      : `${vehicle.catalogSource && displayedPrice !== null && !activeVariantObj?.price ? 'From ' : ''}${formatPrice(displayedPrice)}`;
 
   return (
     <div className="portal-page">
@@ -959,18 +965,36 @@ function VehicleDetailsPage({
 
           <div className="detail-price">
             <small>
-              {vehicle.catalogSource
-                ? vehicle.price === null
-                  ? 'Reference listing'
-                  : 'Indicative starting price (reference)'
-                : 'Dealership display price'}
+              {activeVariantObj?.price != null
+                ? `${activeVariantObj.name} MSRP (reference)`
+                : vehicle.catalogSource
+                  ? vehicle.price === null
+                    ? 'Reference listing'
+                    : 'Indicative starting price (reference)'
+                  : 'Dealership display price'}
             </small>
-            <strong>{formatVehiclePriceLabel(vehicle)}</strong>
+            <strong>{formattedPrice}</strong>
+            {activeVariantObj && (activeVariantObj.engine || activeVariantObj.transmission) && (
+              <div className="detail-active-powertrain">
+                {activeVariantObj.engine && <span><strong>Engine:</strong> {activeVariantObj.engine}</span>}
+                {activeVariantObj.transmission && <span><strong>Transmission:</strong> {activeVariantObj.transmission}</span>}
+              </div>
+            )}
             <span>
               {vehicle.catalogSource
                 ? 'Reference price checked Dec 2, 2026; verify with the dealership.'
                 : 'Final pricing and availability are subject to confirmation.'}
             </span>
+            {vehicle.variantDetails.length > 0 && (
+              <a
+                href={`https://www.toyotanegrosoccidental.com.ph/vehicles/${vehicle.id}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Variant lineup: Toyota Negros Occidental
+                <IconArrowUpRight />
+              </a>
+            )}
             {vehicle.catalogSource ? (
               <>
                 <a href={catalogSources[vehicle.catalogSource].url} target="_blank" rel="noreferrer">
@@ -1080,12 +1104,58 @@ function VehicleDetailsPage({
           <Reveal delayMs={120} className="detail-card-variants">
             <Bezel coreClassName="detail-card-core">
               <article>
-                <h2>Available variants</h2>
-                <ul className="detail-variants-grid">
-                  {vehicle.variants.map((v) => (
-                    <li key={v}>{v}</li>
-                  ))}
-                </ul>
+                <div className="detail-variants-head">
+                  <div>
+                    <p className="eyebrow">Lineup Comparison</p>
+                    <h2>Available variants ({vehicle.variants.length})</h2>
+                  </div>
+                  <span>Select a variant to update pricing and pre-fill your test drive.</span>
+                </div>
+                <div className="variant-cards-grid">
+                  {(vehicle.variantDetails.length > 0
+                    ? vehicle.variantDetails
+                    : vehicle.variants.map((name) => ({ name, price: vehicle.price, engine: null, transmission: null }))
+                  ).map((variant) => {
+                    const isSelected = activeVariant === variant.name;
+                    return (
+                      <div key={variant.name} className={`variant-bezel-shell ${isSelected ? 'is-active' : ''}`}>
+                        <button
+                          type="button"
+                          className="variant-bezel-core"
+                          aria-pressed={isSelected}
+                          onClick={() => onSelectVariant(variant.name)}
+                        >
+                          <div className="variant-bezel-top">
+                            <strong>{variant.name}</strong>
+                            <span className="variant-bezel-badge" aria-hidden="true">
+                              {isSelected ? <IconCheck /> : <IconArrowUpRight />}
+                            </span>
+                          </div>
+                          <div className="variant-bezel-price">
+                            {variant.price !== null ? formatPrice(variant.price) : 'Price on request'}
+                            {variant.price !== null && <small>MSRP</small>}
+                          </div>
+                          {(variant.engine || variant.transmission) && (
+                            <div className="variant-bezel-specs">
+                              {variant.engine && (
+                                <span>
+                                  <b>Engine</b>
+                                  {variant.engine}
+                                </span>
+                              )}
+                              {variant.transmission && (
+                                <span>
+                                  <b>Transmission</b>
+                                  {variant.transmission}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </article>
             </Bezel>
           </Reveal>

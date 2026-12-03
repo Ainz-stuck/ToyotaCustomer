@@ -96,7 +96,7 @@ export async function POST(request: Request) {
 
   const { data: vehicle, error: vehicleError } = await service
     .from('vehicles')
-    .select('id, model, year')
+    .select('id, model, year, variant_details')
     .eq('id', submission.vehicleId)
     .eq('published', true)
     .in('status', ['Available', 'Reserved'])
@@ -118,7 +118,15 @@ export async function POST(request: Request) {
     console.error('Test-drive variant lookup failed:', trimsError.code);
     return errorResponse('Could not confirm the selected vehicle variant.', 500);
   }
-  const variants = new Set((trims ?? []).map((trim) => trim.trim_level).filter((trim): trim is string => Boolean(trim)));
+  const jsonVariants = Array.isArray(vehicle.variant_details)
+    ? vehicle.variant_details
+        .map((item) => (typeof item === 'object' && item !== null && typeof (item as { name?: unknown }).name === 'string' ? (item as { name: string }).name.trim() : ''))
+        .filter(Boolean)
+    : [];
+  const variants = new Set([
+    ...(trims ?? []).map((trim) => trim.trim_level).filter((trim): trim is string => Boolean(trim)),
+    ...jsonVariants,
+  ]);
   if (submission.variant !== 'Not sure yet' && !variants.has(submission.variant)) {
     return errorResponse('Choose a valid variant for this vehicle.', 400);
   }
