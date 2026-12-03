@@ -20,6 +20,7 @@ export default function CustomerApp() {
     });
   }, []);
 
+  const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL?.trim();
   if (!ready) return null;
   if (view === 'auth') return <AuthFlow initialView={authStart} onBack={() => setView('portal')} onAuthenticated={(mail) => { setEmail(mail); setLogoutError(''); setView('portal'); }} />;
   return (
@@ -27,7 +28,7 @@ export default function CustomerApp() {
       isCustomer={!!email}
       logoutError={logoutError}
       onSignIn={() => { setAuthStart('sign-in'); setView('auth'); }}
-      onStaffPortal={() => { const u = process.env.NEXT_PUBLIC_ADMIN_URL; if (u) window.location.href = u; }}
+      onStaffPortal={adminUrl ? () => { window.location.href = adminUrl; } : undefined}
       onLogout={async () => {
         setLogoutError('');
         try {

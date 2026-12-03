@@ -118,7 +118,8 @@ create table public.units (                      -- admin "Inventory" page (stoc
 -- What the public site may see. Runs with caller rights and the same row policy.
 -- Public customers may see each displayed inventory record's price.
 create view public.public_vehicles with (security_invoker = true) as
-  select v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
+  select distinct on (v.model, v.year)
+         v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,
          case when v.status = 'Available' then 'Available' else 'For Reservation' end as availability,
          -- every trim offered for this model/year (drives the test-drive variant choices)
          coalesce(
@@ -133,7 +134,8 @@ create view public.public_vehicles with (security_invoker = true) as
          v.variant_details,
          v.price, v.catalog_source, v.spec_source
   from public.vehicles v
-  where v.published and v.status in ('Available','Reserved');
+  where v.published and v.status in ('Available','Reserved')
+  order by v.model, v.year, (jsonb_array_length(v.variant_details) > 0) desc, v.price asc nulls last, v.created_at asc;
 
 -- ---------- sales ----------
 create table public.sales (

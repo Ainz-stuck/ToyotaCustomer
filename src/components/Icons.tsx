@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -97,3 +97,33 @@ export const IconCar = (p: IconProps) => (
     <path d="M3 15.5h18M5.5 15.5v2M18.5 15.5v2M6.5 12h2M15.5 12h2" />
   </Svg>
 );
+
+export function CtaPill({
+  children,
+  variant = 'primary',
+  className = '',
+  type = 'button',
+  disabled = false,
+  onClick,
+}: {
+  children: ReactNode;
+  variant?: 'primary' | 'secondary' | 'light';
+  className?: string;
+  type?: 'button' | 'submit';
+  disabled?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      className={`cta-pill cta-pill-${variant} ${className}`}
+    >
+      <span>{children}</span>
+      <span className="cta-pill-circle" aria-hidden="true">
+        <IconArrowUpRight />
+      </span>
+    </button>
+  );
+}

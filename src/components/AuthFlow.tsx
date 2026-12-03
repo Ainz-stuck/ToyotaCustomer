@@ -1,7 +1,7 @@
 'use client';
 import { FormEvent, useState } from 'react';
 import { api } from '../lib/api';
-import { IconArrowLeft, IconArrowUpRight, IconCheck } from './Icons';
+import { CtaPill, IconArrowLeft, IconCheck } from './Icons';
 
 export type AuthView =
   | 'sign-in'
@@ -93,9 +93,11 @@ function SignInForm({
 }: AuthFlowProps & { onChangeView: (view: AuthView) => void }) {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     const data = new FormData(event.currentTarget);
     const email = String(data.get('email')).trim();
     const password = String(data.get('password'));
@@ -107,10 +109,13 @@ function SignInForm({
       setError('Your password must contain at least 6 characters.');
       return;
     }
+    setError('');
+    setSubmitting(true);
     api
       .signIn(email, password)
       .then(() => onAuthenticated(email))
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSubmitting(false));
   }
 
   return (
@@ -165,12 +170,9 @@ function SignInForm({
             Forgot password?
           </button>
         </div>
-        <button className="cta-pill cta-pill-primary auth-submit" type="submit">
-          <span>Sign in</span>
-          <span className="cta-pill-circle" aria-hidden="true">
-            <IconArrowUpRight />
-          </span>
-        </button>
+        <CtaPill className="auth-submit" type="submit" disabled={submitting}>
+          {submitting ? 'Signing in…' : 'Sign in'}
+        </CtaPill>
         {portal === 'customer' && (
           <button
             type="button"
@@ -193,9 +195,11 @@ function SignInForm({
 function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
   const [customerType, setCustomerType] = useState<'Individual' | 'Corporate'>('Individual');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password'));
     const confirmation = String(data.get('confirmation'));
@@ -207,6 +211,8 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
       setError('The passwords do not match.');
       return;
     }
+    setError('');
+    setSubmitting(true);
     api
       .signUp({
         email: String(data.get('email')).trim(),
@@ -217,7 +223,8 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         customerType,
       })
       .then(() => onChangeView('account-created'))
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSubmitting(false));
   }
 
   return (
@@ -281,12 +288,9 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           <input type="checkbox" required />
           <span>I agree to the Terms & Conditions and Privacy Policy.</span>
         </label>
-        <button className="cta-pill cta-pill-primary auth-submit auth-wide" type="submit">
-          <span>Create customer account</span>
-          <span className="cta-pill-circle" aria-hidden="true">
-            <IconArrowUpRight />
-          </span>
-        </button>
+        <CtaPill className="auth-submit auth-wide" type="submit" disabled={submitting}>
+          {submitting ? 'Creating account…' : 'Create customer account'}
+        </CtaPill>
         <button
           type="button"
           className="auth-back auth-wide"
@@ -302,18 +306,23 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
 function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting) return;
     if (!email.includes('@')) {
       setError('Enter the email connected to your account.');
       return;
     }
     window.sessionStorage.setItem('toyota-recovery-email', email);
+    setError('');
+    setSubmitting(true);
     api
       .requestPasswordReset(email)
       .then(() => onChangeView('check-email'))
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSubmitting(false));
   }
 
   return (
@@ -340,12 +349,9 @@ function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =
             autoFocus
           />
         </label>
-        <button className="cta-pill cta-pill-primary auth-submit" type="submit">
-          <span>Send reset link</span>
-          <span className="cta-pill-circle" aria-hidden="true">
-            <IconArrowUpRight />
-          </span>
-        </button>
+        <CtaPill className="auth-submit" type="submit" disabled={submitting}>
+          {submitting ? 'Sending…' : 'Send reset link'}
+        </CtaPill>
         <button type="button" className="auth-back" onClick={() => onChangeView('sign-in')}>
           Back to sign in
         </button>
@@ -358,15 +364,20 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
   const email = window.sessionStorage.getItem('toyota-recovery-email') || 'your email';
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [resending, setResending] = useState(false);
 
   async function resend() {
+    if (resending) return;
     setError('');
     setMessage('');
+    setResending(true);
     try {
       const sent = await api.requestPasswordReset(email);
       setMessage(sent ? 'Email sent again.' : 'Email delivery is disabled in demo mode.');
     } catch (reason) {
       setError((reason as Error).message);
+    } finally {
+      setResending(false);
     }
   }
 
@@ -389,16 +400,9 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
         </span>
       </div>
       {!api.live && (
-        <button
-          type="button"
-          className="cta-pill cta-pill-primary auth-submit"
-          onClick={() => onChangeView('reset-password')}
-        >
-          <span>Open demo reset link</span>
-          <span className="cta-pill-circle" aria-hidden="true">
-            <IconArrowUpRight />
-          </span>
-        </button>
+        <CtaPill className="auth-submit" onClick={() => onChangeView('reset-password')}>
+          Open demo reset link
+        </CtaPill>
       )}
       {message && <p role="status">{message}</p>}
       {error && (
@@ -406,8 +410,8 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
           {error}
         </div>
       )}
-      <button type="button" className="auth-back" onClick={resend}>
-        Resend email
+      <button type="button" className="auth-back" disabled={resending} onClick={resend}>
+        {resending ? 'Sending…' : 'Resend email'}
       </button>
       <button type="button" className="auth-link" onClick={() => onChangeView('sign-in')}>
         Return to sign in
@@ -418,9 +422,11 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
 
 function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password'));
     const confirmation = String(data.get('confirmation'));
@@ -432,10 +438,13 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
       setError('The passwords do not match.');
       return;
     }
+    setError('');
+    setSubmitting(true);
     api
       .updatePassword(password)
       .then(() => onChangeView('password-updated'))
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSubmitting(false));
   }
 
   return (
@@ -459,12 +468,9 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           Confirm new password
           <input name="confirmation" type="password" autoComplete="new-password" />
         </label>
-        <button className="cta-pill cta-pill-primary auth-submit" type="submit">
-          <span>Update password</span>
-          <span className="cta-pill-circle" aria-hidden="true">
-            <IconArrowUpRight />
-          </span>
-        </button>
+        <CtaPill className="auth-submit" type="submit" disabled={submitting}>
+          {submitting ? 'Updating…' : 'Update password'}
+        </CtaPill>
       </form>
     </>
   );
@@ -515,16 +521,9 @@ export function AuthFlow({
                       : 'Your Toyota customer account is now active.'}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="cta-pill cta-pill-primary auth-submit"
-                  onClick={() => setView('sign-in')}
-                >
-                  <span>Continue to login</span>
-                  <span className="cta-pill-circle" aria-hidden="true">
-                    <IconArrowUpRight />
-                  </span>
-                </button>
+                <CtaPill className="auth-submit" onClick={() => setView('sign-in')}>
+                  Continue to login
+                </CtaPill>
               </div>
             )}
             {view === 'forgot-password' && <ForgotPasswordForm onChangeView={setView} />}
@@ -540,16 +539,9 @@ export function AuthFlow({
                   <h2>Your account is secure</h2>
                   <span>You can now sign in using your new password.</span>
                 </div>
-                <button
-                  type="button"
-                  className="cta-pill cta-pill-primary auth-submit"
-                  onClick={() => setView('sign-in')}
-                >
-                  <span>Continue to sign in</span>
-                  <span className="cta-pill-circle" aria-hidden="true">
-                    <IconArrowUpRight />
-                  </span>
-                </button>
+                <CtaPill className="auth-submit" onClick={() => setView('sign-in')}>
+                  Continue to sign in
+                </CtaPill>
               </div>
             )}
             <p className="auth-support">Need help? Contact your dealership administrator.</p>

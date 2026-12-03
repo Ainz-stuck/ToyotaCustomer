@@ -7,6 +7,7 @@ import { DEALERSHIP_NAME, TEST_DRIVE_SLOTS } from '../lib/config';
 import { formatPrice } from '../lib/format-price.mjs';
 import { todayInManila } from '../lib/test-drive-validation.mjs';
 import {
+  CtaPill,
   IconArrowLeft,
   IconArrowRight,
   IconArrowUpRight,
@@ -88,36 +89,6 @@ function Bezel({
     <div className={`${dark ? 'bezel-shell-dark' : 'bezel-shell'} ${className}`}>
       <div className={`${dark ? 'bezel-core-dark' : 'bezel-core'} ${coreClassName}`}>{children}</div>
     </div>
-  );
-}
-
-function CtaPill({
-  children,
-  variant = 'primary',
-  className = '',
-  type = 'button',
-  disabled = false,
-  onClick,
-}: {
-  children: ReactNode;
-  variant?: 'primary' | 'secondary' | 'light';
-  className?: string;
-  type?: 'button' | 'submit';
-  disabled?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      className={`cta-pill cta-pill-${variant} ${className}`}
-    >
-      <span>{children}</span>
-      <span className="cta-pill-circle" aria-hidden="true">
-        <IconArrowUpRight />
-      </span>
-    </button>
   );
 }
 
@@ -344,7 +315,7 @@ function PortalFooter({
   onStaffPortal,
 }: {
   onNavigate: (page: CustomerPage) => void;
-  onStaffPortal: () => void;
+  onStaffPortal?: () => void;
 }) {
   const photoCredits = [
     ['Fortuner — Matti Blume', 'https://commons.wikimedia.org/wiki/File:Toyota_Fortuner,_Cape_Town_(P1060077).jpg'],
@@ -380,10 +351,12 @@ function PortalFooter({
           <p className="portal-copyright">
             © {new Date().getFullYear()} {DEALERSHIP_NAME}. All rights reserved.
           </p>
-          <button type="button" className="staff-portal-link" onClick={onStaffPortal}>
-            <span>Staff portal</span>
-            <IconArrowUpRight />
-          </button>
+          {onStaffPortal && (
+            <button type="button" className="staff-portal-link" onClick={onStaffPortal}>
+              <span>Staff portal</span>
+              <IconArrowUpRight />
+            </button>
+          )}
         </div>
 
         <p className="portal-photo-credits">
@@ -587,11 +560,15 @@ function HomePage({
           </div>
           <div className="portal-hero-stats">
             <div>
-              <strong>{vehicles.length || 36} Models</strong>
+              <strong>
+                {vehicles.length} {vehicles.length === 1 ? 'Model' : 'Models'}
+              </strong>
               <span>Current showroom lineup</span>
             </div>
             <div>
-              <strong>{categories.length || 6} Categories</strong>
+              <strong>
+                {categories.length} {categories.length === 1 ? 'Category' : 'Categories'}
+              </strong>
               <span>From sedans to off-roaders</span>
             </div>
             <div>
@@ -939,6 +916,7 @@ function VehicleDetailsPage({
       ? selectedVariant
       : vehicle.variants[0] ?? '';
   const activeVariantObj = vehicle.variantDetails.find((v) => v.name === activeVariant) ?? null;
+  const tnoSlug = vehicle.model.trim().toLowerCase().replace(/\s+/g, '-');
   const displayedPrice = activeVariantObj?.price ?? vehicle.price;
   const formattedPrice =
     displayedPrice === null && vehicle.catalogSource
@@ -987,7 +965,7 @@ function VehicleDetailsPage({
             </span>
             {vehicle.variantDetails.length > 0 && (
               <a
-                href={`https://www.toyotanegrosoccidental.com.ph/vehicles/${vehicle.id}`}
+                href={`https://www.toyotanegrosoccidental.com.ph/vehicles/${tnoSlug}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1452,6 +1430,8 @@ function AccountPage({
   const [testDrives, setTestDrives] = useState<TestDrive[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [loadedPage, setLoadedPage] = useState<CustomerPage | null>(null);
 
@@ -1650,8 +1630,10 @@ function AccountPage({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (inquirySubmitting) return;
               const f = e.currentTarget;
               const d = new FormData(f);
+              setInquirySubmitting(true);
               try {
                 await api.createInquiry(
                   String(d.get('vehicle')) || null,
@@ -1669,6 +1651,8 @@ function AccountPage({
                 }
               } catch (err) {
                 setMsg((err as Error).message);
+              } finally {
+                setInquirySubmitting(false);
               }
             }}
           >
@@ -1696,7 +1680,9 @@ function AccountPage({
             </div>
             <div className="profile-actions">
               <span>{msg}</span>
-              <CtaPill type="submit">Send inquiry</CtaPill>
+              <CtaPill type="submit" disabled={inquirySubmitting}>
+                {inquirySubmitting ? 'Sending…' : 'Send inquiry'}
+              </CtaPill>
             </div>
           </form>
         </Bezel>
@@ -1796,7 +1782,9 @@ function AccountPage({
             key={profile ? 'loaded' : 'empty'}
             onSubmit={async (event) => {
               event.preventDefault();
+              if (profileSubmitting) return;
               const d = new FormData(event.currentTarget);
+              setProfileSubmitting(true);
               try {
                 await api.saveProfile({
                   firstName: String(d.get('firstName')),
@@ -1810,6 +1798,8 @@ function AccountPage({
                 setSavedMessage('Profile changes saved');
               } catch (err) {
                 setSavedMessage((err as Error).message);
+              } finally {
+                setProfileSubmitting(false);
               }
             }}
           >
@@ -1853,7 +1843,9 @@ function AccountPage({
             </div>
             <div className="profile-actions">
               <span>{savedMessage}</span>
-              <CtaPill type="submit">Save changes</CtaPill>
+              <CtaPill type="submit" disabled={profileSubmitting}>
+                {profileSubmitting ? 'Saving…' : 'Save changes'}
+              </CtaPill>
             </div>
           </form>
         </Bezel>
@@ -1956,10 +1948,11 @@ export function CustomerPortal({
   isCustomer: boolean;
   logoutError: string;
   onSignIn: () => void;
-  onStaffPortal: () => void;
-  onLogout: () => void;
+  onStaffPortal?: () => void;
+  onLogout: () => void | Promise<void>;
 }) {
   const [page, setPage] = useState<CustomerPage>('home');
+  const [bookingAttempt, setBookingAttempt] = useState(0);
   const [vehicles, setVehicles] = useState<PortalVehicle[]>([]);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
   const [vehicleLoadError, setVehicleLoadError] = useState('');
@@ -2020,6 +2013,7 @@ export function CustomerPortal({
     if (protectedPages.includes(nextPage) && !isCustomer) onSignIn();
     else {
       if (nextPage === 'vehicles') setCatalogCategory('All');
+      if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
       setPage(nextPage);
     }
   }
@@ -2027,6 +2021,7 @@ export function CustomerPortal({
   function chooseVehicle(vehicle: PortalVehicle, nextPage: CustomerPage) {
     setSelected(vehicle);
     setSelectedVariant(vehicle.variants[0] ?? '');
+    if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
     setPage(nextPage);
   }
 
@@ -2070,30 +2065,42 @@ export function CustomerPortal({
         onTestDrive={(vehicle) => chooseVehicle(vehicle, 'test-drive')}
       />
     );
-  } else if (page === 'details' && selectedVehicle) {
-    content = (
-      <VehicleDetailsPage
-        vehicle={selectedVehicle}
-        selectedVariant={selectedVariant}
-        onSelectVariant={setSelectedVariant}
-        saved={savedIds.includes(selectedVehicle.id)}
-        onSave={() => toggleSaved(selectedVehicle.id)}
-        onTestDrive={() => setPage('test-drive')}
-        onInquiry={() => protectedNavigate('inquiries')}
-        onBack={() => setPage('vehicles')}
-      />
-    );
-  } else if (page === 'test-drive' && selectedVehicle) {
-    content = (
-      <TestDrivePage
-        key={selectedVehicle.id}
-        vehicle={selectedVehicle}
-        initialVariant={selectedVariant}
-        isCustomer={isCustomer}
-        onComplete={() => setPage(isCustomer ? 'test-drives' : 'vehicles')}
-      />
-    );
-  } else if (['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
+  } else if (page === 'details' || page === 'test-drive') {
+    if (!selectedVehicle) {
+      content = (
+        <div className="portal-page">
+          <Bezel coreClassName="portal-empty">
+            <h3>No vehicles available</h3>
+            <p>There are no published vehicles available for viewing or test drives right now.</p>
+            <CtaPill onClick={() => protectedNavigate('home')}>Back to home</CtaPill>
+          </Bezel>
+        </div>
+      );
+    } else if (page === 'details') {
+      content = (
+        <VehicleDetailsPage
+          vehicle={selectedVehicle}
+          selectedVariant={selectedVariant}
+          onSelectVariant={setSelectedVariant}
+          saved={savedIds.includes(selectedVehicle.id)}
+          onSave={() => toggleSaved(selectedVehicle.id)}
+          onTestDrive={() => protectedNavigate('test-drive')}
+          onInquiry={() => protectedNavigate('inquiries')}
+          onBack={() => setPage('vehicles')}
+        />
+      );
+    } else {
+      content = (
+        <TestDrivePage
+          key={`${selectedVehicle.id}-${bookingAttempt}`}
+          vehicle={selectedVehicle}
+          initialVariant={selectedVariant}
+          isCustomer={isCustomer}
+          onComplete={() => setPage(isCustomer ? 'test-drives' : 'vehicles')}
+        />
+      );
+    }
+  } else if (isCustomer && ['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
     content = (
       <AccountPage
         key={page}
@@ -2112,10 +2119,7 @@ export function CustomerPortal({
   } else {
     content = (
       <HomePage
-        onNavigate={(next) => {
-          if (next === 'vehicles') setCatalogCategory('All');
-          setPage(next);
-        }}
+        onNavigate={protectedNavigate}
         vehicles={vehicles}
         onSelect={(vehicle) => chooseVehicle(vehicle, 'details')}
         onCategory={(category) => {
@@ -2134,7 +2138,12 @@ export function CustomerPortal({
         onNavigate={protectedNavigate}
         onSignIn={onSignIn}
         isCustomer={isCustomer}
-        onLogout={onLogout}
+        onLogout={() => {
+          if (['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
+            setPage('home');
+          }
+          onLogout();
+        }}
       />
       <main>
         {logoutError && (

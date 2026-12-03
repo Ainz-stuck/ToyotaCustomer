@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { handleTestDrivePost } from '../src/lib/test-drive-handler.mjs';
+
+const validEnv = {
+  NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  NODE_ENV: 'test',
+};
+
+const futureDate = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+const validBody = {
+  vehicleId: '4a9a64a1-7269-4cd7-8cb9-d6b206bb3aaa',
+  variant: '1.3 XLE CVT',
+  date: futureDate,
+  time: '10:00 AM',
+  firstName: 'Aiko',
+  lastName: 'Sato',
+  email: 'aiko@example.com',
+  phone: '+63 900 000 0000',
+  consent: true,
+  turnstileToken: 'challenge-token',
+};
+
+function makeRequest(body, headers = {}) {
+  return new Request('https://shop.example/api/test-drive', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function makeSupabaseMock({
+  user = null,
+  customer = { id: 'cust-1' },
+  vehicle = { id: validBody.vehicleId, model: 'Vios', year: 2026, variant_details: [{ name: '1.3 XLE CVT' }] },
+  trims = [],
+  rateLimitAllowed = true,
+  inserted = [],
+} = {}) {
+  return (_url, key) => ({
+    auth: {
+      getUser: async () => (user && key === 'anon-key' ? { data: { user }, error: null } : { data: { user: null }, error: new Error('bad') }),
+    },
+    rpc: async () => ({ data: rateLimitAllowed, error: null }),
+    from: (table) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        in: () => chain,
+        maybeSingle: async () => {
+          if (table === 'customers') return { data: customer, error: null };
+          if (table === 'vehicles') return { data: vehicle, error: null };
+          return { data: null, error: null };
+        },
+        then: (resolve) => resolve({ data: table === 'vehicles' ? trims : null, error: null }),
+        insert: async (row) => {
+          inserted.push(row);
+          return { error: null };
+        },
+      };
+      return chain;
+    },
+  });
+}
+
+const okTurnstile = async () => new Response(JSON.stringify({ success: true, hostname: 'shop.example' }), { status: 200 });
+
+test('returns 503 when server environment keys are missing', async () => {
+  const res = await handleTestDrivePost(makeRequest(validBody), {
+    env: {},
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock(),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(res.status, 503);
+});
+
+test('rejects unconfigured time slot with 400', async () => {
+  const res = await handleTestDrivePost(makeRequest(validBody), {
+    env: validEnv,
+    allowedSlots: ['9:00 AM'],
+    createClient: makeSupabaseMock(),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(res.status, 400);
+});
+
+test('accepts a valid JSONB variant_details selection and inserts test drive', async () => {
+  const inserted = [];
+  const res = await handleTestDrivePost(makeRequest(validBody), {
+    env: validEnv,
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock({ inserted }),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(res.status, 201);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].variant, '1.3 XLE CVT');
+  assert.equal(inserted[0].vehicle_name, 'Vios');
+});
+
+test('rejects invalid variants, unlinked customer profiles, and rate limits', async () => {
+  const badVariant = await handleTestDrivePost(makeRequest({ ...validBody, variant: 'Unknown Trim' }), {
+    env: validEnv,
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock(),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(badVariant.status, 400);
+
+  const unlinked = await handleTestDrivePost(makeRequest(validBody, { authorization: 'Bearer tok' }), {
+    env: validEnv,
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock({ user: { id: 'u1' }, customer: null }),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(unlinked.status, 409);
+
+  const throttled = await handleTestDrivePost(makeRequest(validBody), {
+    env: validEnv,
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock({ rateLimitAllowed: false }),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(throttled.status, 429);
+});

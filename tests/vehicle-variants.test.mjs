@@ -29,7 +29,15 @@ test('schema and lineup SQL expose variant_details safely on public_vehicles', a
   const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
   const lineup = await readFile(new URL('../supabase/toyota-lineup.sql', import.meta.url), 'utf8');
   assert.match(schema, /variant_details\s+jsonb\s+not null default '\[\]'::jsonb/i);
+  assert.match(schema, /select distinct on \(v\.model, v\.year\)/i);
   assert.match(schema, /grant select \([^)]*variant_details[^)]*\) on public\.vehicles to anon/i);
   assert.match(lineup, /vehicles_variant_details_array/i);
+  assert.match(lineup, /select distinct on \(v\.model, v\.year\)/i);
   assert.match(lineup, /grant select \([^)]*variant_details[^)]*\) on public\.vehicles to anon/i);
+  for (const [slug, variants] of Object.entries(toyotaVariantCatalog)) {
+    const prices = variants.map((v) => v.price).filter((p) => p !== null);
+    if (prices.length > 0) {
+      assert.equal(variants[0].price, Math.min(...prices), `${slug} first variant should be lowest priced`);
+    }
+  }
 });

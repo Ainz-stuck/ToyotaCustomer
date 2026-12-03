@@ -105,8 +105,10 @@ const toyotaModels: {
 ];
 const mockVehicles: PortalVehicle[] = toyotaModels.map((v) => {
   const variantDetails = toyotaVariantCatalog[v.id] ?? [];
+  const variantPrices = variantDetails.map((variant) => variant.price).filter((p): p is number => p !== null);
   return {
     ...v,
+    price: variantPrices.length > 0 ? Math.min(...variantPrices) : v.price,
     specSource: v.catalogSource,
     availability: 'For Reservation',
     imageUrl: vehiclePhotoFor(v.model),
@@ -187,11 +189,14 @@ export const api = {
     if (!sb) return mockVehicles;
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);
     return (data ?? []).map((v) => {
-      const price = v.price == null ? null : Number(v.price);
+      const rawPrice = v.price == null ? null : Number(v.price);
       const rawNames = Array.isArray(v.variants) ? v.variants.filter((name: unknown): name is string => typeof name === 'string') : [];
-      const variantDetails = parseVariantDetails(v.variant_details, rawNames, price);
+      const variantDetails = parseVariantDetails(v.variant_details, rawNames, rawPrice);
+      const variantPrices = variantDetails.map((variant) => variant.price).filter((p): p is number => p !== null);
+      const catalogSource = v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null;
+      const price = (catalogSource || rawPrice == null) && variantPrices.length > 0 ? Math.min(...variantPrices) : rawPrice;
       const variants = variantDetails.length > 0 ? variantDetails.map((variant) => variant.name) : rawNames;
-      return { id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price, catalogSource: v.catalog_source === 'toyota' || v.catalog_source === 'zigwheels' ? v.catalog_source : null, specSource: v.spec_source === 'toyota' || v.spec_source === 'zigwheels' ? v.spec_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants, variantDetails };
+      return { id: v.id, model: v.model, category: v.category, year: v.year, seats: String(v.seats ?? '-'), price, catalogSource, specSource: v.spec_source === 'toyota' || v.spec_source === 'zigwheels' ? v.spec_source : null, availability: v.availability, summary: v.summary ?? '', imageUrl: v.image_url || vehiclePhotoFor(v.model), variants, variantDetails };
     });
   },
 
