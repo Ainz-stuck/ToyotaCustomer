@@ -131,8 +131,8 @@ create view public.public_vehicles with (security_invoker = true) as
              where v2.model = v.model and v2.year = v.year and v2.trim_level is not null
                and v2.published and v2.status in ('Available','Reserved'))
          ) as variants,
-         v.variant_details,
-         v.price, v.catalog_source, v.spec_source
+         v.price, v.catalog_source, v.spec_source,
+         v.variant_details
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved')
   order by v.model, v.year, (jsonb_array_length(v.variant_details) > 0) desc, v.price asc nulls last, v.created_at asc;

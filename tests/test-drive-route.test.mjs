@@ -36,6 +36,7 @@ function makeSupabaseMock({
   user = null,
   customer = { id: 'cust-1' },
   vehicle = { id: validBody.vehicleId, model: 'Vios', year: 2026, variant_details: [{ name: '1.3 XLE CVT' }] },
+  missingVariantDetailsColumn = false,
   trims = [],
   rateLimitAllowed = true,
   inserted = [],
@@ -46,13 +47,22 @@ function makeSupabaseMock({
     },
     rpc: async () => ({ data: rateLimitAllowed, error: null }),
     from: (table) => {
+      let selected = '';
       const chain = {
-        select: () => chain,
+        select: (columns = '') => {
+          selected = String(columns);
+          return chain;
+        },
         eq: () => chain,
         in: () => chain,
         maybeSingle: async () => {
           if (table === 'customers') return { data: customer, error: null };
-          if (table === 'vehicles') return { data: vehicle, error: null };
+          if (table === 'vehicles') {
+            if (missingVariantDetailsColumn && selected.includes('variant_details')) {
+              return { data: null, error: { code: '42703' } };
+            }
+            return { data: vehicle, error: null };
+          }
           return { data: null, error: null };
         },
         then: (resolve) => resolve({ data: table === 'vehicles' ? trims : null, error: null }),
@@ -126,4 +136,22 @@ test('rejects invalid variants, unlinked customer profiles, and rate limits', as
     fetchImpl: okTurnstile,
   });
   assert.equal(throttled.status, 429);
+});
+
+test('falls back to trim_level lookup when variant_details column is missing (42703)', async () => {
+  const inserted = [];
+  const res = await handleTestDrivePost(makeRequest(validBody), {
+    env: validEnv,
+    allowedSlots: ['10:00 AM'],
+    createClient: makeSupabaseMock({
+      missingVariantDetailsColumn: true,
+      vehicle: { id: validBody.vehicleId, model: 'Vios', year: 2026 },
+      trims: [{ trim_level: '1.3 XLE CVT' }],
+      inserted,
+    }),
+    fetchImpl: okTurnstile,
+  });
+  assert.equal(res.status, 201);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].variant, '1.3 XLE CVT');
 });

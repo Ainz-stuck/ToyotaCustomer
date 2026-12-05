@@ -93,13 +93,19 @@ export async function handleTestDrivePost(request, { env, allowedSlots, createCl
     customerId = customer.id;
   }
 
-  const { data: vehicle, error: vehicleError } = await service
-    .from('vehicles')
-    .select('id, model, year, variant_details')
-    .eq('id', submission.vehicleId)
-    .eq('published', true)
-    .in('status', ['Available', 'Reserved'])
-    .maybeSingle();
+  const fetchVehicle = (columns) =>
+    service
+      .from('vehicles')
+      .select(columns)
+      .eq('id', submission.vehicleId)
+      .eq('published', true)
+      .in('status', ['Available', 'Reserved'])
+      .maybeSingle();
+
+  let { data: vehicle, error: vehicleError } = await fetchVehicle('id, model, year, variant_details');
+  if (vehicleError?.code === '42703') {
+    ({ data: vehicle, error: vehicleError } = await fetchVehicle('id, model, year'));
+  }
   if (vehicleError) {
     console.error('Test-drive vehicle lookup failed:', vehicleError.code);
     return result('Could not confirm the selected vehicle.', 500);
