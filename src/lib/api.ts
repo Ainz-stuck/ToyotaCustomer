@@ -270,8 +270,11 @@ export const api = {
     return data ? { firstName: data.first_name, lastName: data.last_name ?? '', email: data.email ?? '', phone: data.phone ?? '', street: data.street ?? '', city: data.city ?? '', province: data.province ?? '' } : empty;
   },
   async saveProfile(p: Profile) {
-    if (!sb) { mem.set('profile', p); return; }
-    fail((await sb.from('customers').update({ first_name: p.firstName, last_name: p.lastName, phone: p.phone, street: p.street, city: p.city, province: p.province }).eq('id', await myCustomerId())).error);
+    const firstName = p.firstName.trim();
+    if (!firstName) throw new Error('First name is required.');
+    const normalized = { ...p, firstName, lastName: p.lastName.trim() };
+    if (!sb) { mem.set('profile', normalized); return; }
+    fail((await sb.from('customers').update({ first_name: normalized.firstName, last_name: normalized.lastName, phone: normalized.phone, street: normalized.street, city: normalized.city, province: normalized.province }).eq('id', await myCustomerId())).error);
   },
 
   // ----- notifications -----

@@ -462,8 +462,8 @@ export const toyotaVariantCatalog = {
     {
       "name": "1.2 E M/T",
       "price": 757000,
-      "engine": "3 cylinders, Inline, 12-valve DOHC with Dual VVT-i w/ CVT",
-      "transmission": null
+      "engine": "WA-VE 3-Cylinder, In-line, 12-Valve DOHC with Dual VVT-i",
+      "transmission": "5-speed MT"
     },
     {
       "name": "1.2 E CVT",
@@ -658,14 +658,14 @@ export const toyotaVariantCatalog = {
     {
       "name": "1.5 G CVT",
       "price": 1210000,
-      "engine": "Hybrid 4-cylinder, In-Line, 16-Valve, Dual VVT-i",
-      "transmission": null
+      "engine": "2NR-VE 4-Cylinder, In-Line, 16-Valve, Dual VVT-i",
+      "transmission": "CVT"
     },
     {
       "name": "1.5 V CVT",
       "price": 1318000,
-      "engine": "Hybrid 4-cylinder, In-Line, 16-Valve, Dual VVT-i",
-      "transmission": null
+      "engine": "2NR-VE 4-Cylinder, In-Line, 16-Valve, Dual VVT-i",
+      "transmission": "CVT"
     },
     {
       "name": "1.5 S HEV CVT",

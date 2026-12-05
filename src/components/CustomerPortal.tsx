@@ -1409,6 +1409,7 @@ function AccountPage({
   onRemoveSaved,
   savedLoadError,
   savedLoading,
+  onProfileSaved,
 }: {
   onChoose: (vehicle: PortalVehicle, page: CustomerPage) => void;
   vehicles: PortalVehicle[];
@@ -1418,6 +1419,7 @@ function AccountPage({
   onRemoveSaved: (id: string) => void;
   savedLoadError: string;
   savedLoading: boolean;
+  onProfileSaved: (profile: Profile) => void;
 }) {
   const [savedMessage, setSavedMessage] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -1779,17 +1781,20 @@ function AccountPage({
               event.preventDefault();
               if (profileSubmitting) return;
               const d = new FormData(event.currentTarget);
+              const nextProfile: Profile = {
+                firstName: String(d.get('firstName')).trim(),
+                lastName: String(d.get('lastName')).trim(),
+                email: profile?.email ?? '',
+                phone: String(d.get('phone')).trim(),
+                street: String(d.get('street')).trim(),
+                city: String(d.get('city')).trim(),
+                province: String(d.get('province')).trim(),
+              };
               setProfileSubmitting(true);
               try {
-                await api.saveProfile({
-                  firstName: String(d.get('firstName')),
-                  lastName: String(d.get('lastName')),
-                  email: profile?.email ?? '',
-                  phone: String(d.get('phone')),
-                  street: String(d.get('street')),
-                  city: String(d.get('city')),
-                  province: String(d.get('province')),
-                });
+                await api.saveProfile(nextProfile);
+                setProfile(nextProfile);
+                onProfileSaved(nextProfile);
                 setSavedMessage('Profile changes saved');
               } catch (err) {
                 setSavedMessage((err as Error).message);
@@ -1805,7 +1810,7 @@ function AccountPage({
             <div className="portal-form-grid">
               <label>
                 First name
-                <input name="firstName" defaultValue={profile?.firstName} />
+                <input name="firstName" required defaultValue={profile?.firstName} />
               </label>
               <label>
                 Last name
@@ -2153,6 +2158,13 @@ export function CustomerPortal({
         onRemoveSaved={toggleSaved}
         savedLoadError={savedLoadError}
         savedLoading={!savedLoaded}
+        onProfileSaved={(saved) =>
+          setIdentityAccount({
+            key: accountKey,
+            initials: ((saved.firstName[0] ?? '') + (saved.lastName[0] ?? '')).toUpperCase(),
+            error: '',
+          })
+        }
       />
     );
   } else if (page === 'help') {
