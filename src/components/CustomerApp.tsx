@@ -1,10 +1,19 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { AuthFlow, type AuthView } from './AuthFlow';
+import type { AuthView } from './AuthFlow';
 import { CustomerPortal } from './CustomerPortal';
-import { api } from '../lib/api';
+import { api, type PortalVehicle } from '../lib/api';
 
-export default function CustomerApp() {
+const AuthFlow = dynamic(() => import('./AuthFlow').then((m) => m.AuthFlow), {
+  ssr: false,
+});
+
+export default function CustomerApp({
+  initialVehicles = [],
+}: {
+  initialVehicles?: PortalVehicle[];
+}) {
   const [email, setEmail] = useState<string | null>(null);
   const [view, setView] = useState<'portal' | 'auth'>('portal');
   const [authStart, setAuthStart] = useState<AuthView>('sign-in');
@@ -45,6 +54,7 @@ export default function CustomerApp() {
   }
   return (
     <CustomerPortal
+      initialVehicles={initialVehicles}
       isCustomer={!!email}
       customerEmail={email}
       logoutError={logoutError}

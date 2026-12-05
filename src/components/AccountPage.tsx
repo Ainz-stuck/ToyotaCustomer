@@ -1,0 +1,468 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { api, type Inquiry, type Notice, type PortalVehicle, type Profile, type TestDrive } from '../lib/api';
+import { CtaPill, IconBell, IconBookmark, IconCalendar, IconCheck } from './Icons';
+import { Bezel, type CustomerPage, StatusPill, VehicleCard } from './PortalShared';
+
+function AccountHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <section className="portal-page-heading">
+      <h1>{title}</h1>
+      <span>{subtitle}</span>
+    </section>
+  );
+}
+
+export function AccountPage({
+  vehicles,
+  page,
+  onNavigate,
+  onChoose,
+  savedIds,
+  onRemoveSaved,
+  savedLoadError,
+  savedLoading,
+  onProfileSaved,
+}: {
+  onChoose: (vehicle: PortalVehicle, page: CustomerPage) => void;
+  vehicles: PortalVehicle[];
+  page: CustomerPage;
+  onNavigate: (page: CustomerPage) => void;
+  savedIds: string[];
+  onRemoveSaved: (id: string) => void;
+  savedLoadError: string;
+  savedLoading: boolean;
+  onProfileSaved: (profile: Profile) => void;
+}) {
+  const [savedMessage, setSavedMessage] = useState('');
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const [testDrives, setTestDrives] = useState<TestDrive[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [msg, setMsg] = useState('');
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [profileSubmitting, setProfileSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadedPage, setLoadedPage] = useState<CustomerPage | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (page === 'notifications') {
+      api
+        .listNotifications()
+        .then((items) => {
+          if (active) {
+            setNotices(items);
+            setLoadedPage(page);
+          }
+        })
+        .catch((error: Error) => {
+          if (active) setLoadError(error.message);
+        });
+    }
+    if (page === 'inquiries') {
+      api
+        .listInquiries()
+        .then((items) => {
+          if (active) {
+            setInquiries(items);
+            setLoadedPage(page);
+          }
+        })
+        .catch((error: Error) => {
+          if (active) setLoadError(error.message);
+        });
+    }
+    if (page === 'test-drives') {
+      api
+        .listTestDrives()
+        .then((items) => {
+          if (active) {
+            setTestDrives(items);
+            setLoadedPage(page);
+          }
+        })
+        .catch((error: Error) => {
+          if (active) setLoadError(error.message);
+        });
+    }
+    if (page === 'profile') {
+      api
+        .getProfile()
+        .then((loadedProfile) => {
+          if (active) {
+            setProfile(loadedProfile);
+            setLoadedPage(page);
+          }
+        })
+        .catch((error: Error) => {
+          if (active) setLoadError(error.message);
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [page]);
+
+  if (page === 'saved') {
+    const savedVehicles = vehicles.filter((vehicle) => savedIds.includes(vehicle.id));
+    return (
+      <div className="portal-page">
+        <AccountHeading
+          title="Saved vehicles"
+          subtitle="Review and compare your preferred Toyota vehicles."
+        />
+        {savedLoadError ? (
+          <p className="auth-alert" role="alert">
+            Could not load saved vehicles: {savedLoadError}
+          </p>
+        ) : savedLoading ? (
+          <p role="status">Loading saved vehicles…</p>
+        ) : (
+          <>
+            <div className="catalog-grid">
+              {savedVehicles.map((vehicle) => (
+                <VehicleCard
+                  key={vehicle.id}
+                  vehicle={vehicle}
+                  saved
+                  onSave={() => onRemoveSaved(vehicle.id)}
+                  onDetails={() => onChoose(vehicle, 'details')}
+                  onTestDrive={() => onChoose(vehicle, 'test-drive')}
+                />
+              ))}
+            </div>
+            {!savedVehicles.length && (
+              <Bezel coreClassName="portal-empty">
+                <h3>No saved vehicles</h3>
+                <p>Save vehicles from the catalog to shortlist them here.</p>
+                <CtaPill onClick={() => onNavigate('vehicles')}>Browse vehicles</CtaPill>
+              </Bezel>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (page === 'notifications') {
+    return (
+      <div className="portal-page">
+        <AccountHeading
+          title="Notifications"
+          subtitle="Stay updated with appointments, inquiries, and dealership announcements."
+        />
+        {loadError ? (
+          <p className="auth-alert" role="alert">
+            Could not load notifications: {loadError}
+          </p>
+        ) : loadedPage !== page ? (
+          <p role="status">Loading notifications…</p>
+        ) : (
+          <>
+            {notices.length > 0 ? (
+              <Bezel coreClassName="notification-list-core">
+                {notices.map((n) => (
+                  <article key={n.id} className={n.read ? '' : 'unread'}>
+                    <span className="notification-dot" aria-hidden="true">
+                      {n.read ? <IconCheck /> : <IconBell />}
+                    </span>
+                    <div>
+                      <h3>{n.title}</h3>
+                      <p>{n.body}</p>
+                    </div>
+                    <time>{n.date}</time>
+                  </article>
+                ))}
+              </Bezel>
+            ) : (
+              <Bezel coreClassName="portal-empty">
+                <h3>No notifications yet</h3>
+                <p>Updates about your bookings and dealership inquiries will appear here.</p>
+              </Bezel>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (page === 'test-drives') {
+    return (
+      <div className="portal-page">
+        <AccountHeading
+          title="My test drives"
+          subtitle="Review your submitted test-drive requests."
+        />
+        {loadError ? (
+          <p className="auth-alert" role="alert">
+            Could not load test drives: {loadError}
+          </p>
+        ) : loadedPage !== page ? (
+          <p role="status">Loading test drives…</p>
+        ) : (
+          <>
+            {testDrives.length > 0 ? (
+              <Bezel coreClassName="inquiry-list-core">
+                {testDrives.map((drive) => (
+                  <article key={drive.id}>
+                    <div>
+                      <h3>Toyota {drive.vehicle}</h3>
+                      <span>
+                        {drive.variant} · {drive.date} at {drive.time}
+                      </span>
+                    </div>
+                    <StatusPill>{drive.status}</StatusPill>
+                  </article>
+                ))}
+              </Bezel>
+            ) : (
+              <Bezel coreClassName="portal-empty">
+                <h3>No test drives yet</h3>
+                <p>Select a Toyota model and request a preferred date and time slot.</p>
+                <CtaPill onClick={() => onNavigate('test-drive')}>Schedule a test drive</CtaPill>
+              </Bezel>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (page === 'inquiries') {
+    return (
+      <div className="portal-page">
+        <AccountHeading
+          title="My inquiries"
+          subtitle="Keep track of vehicle questions and dealership conversations."
+        />
+        <Bezel coreClassName="profile-form-core">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (inquirySubmitting) return;
+              const f = e.currentTarget;
+              const d = new FormData(f);
+              setInquirySubmitting(true);
+              try {
+                await api.createInquiry(
+                  String(d.get('vehicle')) || null,
+                  String(d.get('subject')),
+                  String(d.get('message')),
+                );
+                f.reset();
+                setMsg('Inquiry sent');
+                try {
+                  setInquiries(await api.listInquiries());
+                  setLoadError('');
+                  setLoadedPage('inquiries');
+                } catch (error) {
+                  setLoadError((error as Error).message);
+                }
+              } catch (err) {
+                setMsg((err as Error).message);
+              } finally {
+                setInquirySubmitting(false);
+              }
+            }}
+          >
+            <h2>New inquiry</h2>
+            <div className="portal-form-grid">
+              <label>
+                Vehicle
+                <select name="vehicle" defaultValue="">
+                  <option value="">General inquiry</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      Toyota {v.model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Subject
+                <input name="subject" required maxLength={120} />
+              </label>
+              <label className="portal-full">
+                Message
+                <textarea name="message" required rows={3} maxLength={4000} />
+              </label>
+            </div>
+            <div className="profile-actions">
+              <span>{msg}</span>
+              <CtaPill type="submit" disabled={inquirySubmitting}>
+                {inquirySubmitting ? 'Sending…' : 'Send inquiry'}
+              </CtaPill>
+            </div>
+          </form>
+        </Bezel>
+
+        {loadError ? (
+          <p className="auth-alert" role="alert">
+            Could not load inquiries: {loadError}
+          </p>
+        ) : loadedPage !== page ? (
+          <p role="status">Loading inquiries…</p>
+        ) : (
+          <>
+            <div className="account-metrics">
+              <Bezel coreClassName="account-metric-core">
+                <strong>{inquiries.length}</strong>
+                <span>Total inquiries</span>
+              </Bezel>
+              <Bezel coreClassName="account-metric-core">
+                <strong>{inquiries.filter((i) => i.status === 'Pending').length}</strong>
+                <span>Awaiting response</span>
+              </Bezel>
+              <Bezel coreClassName="account-metric-core">
+                <strong>{inquiries.filter((i) => i.status === 'Responded').length}</strong>
+                <span>Responded</span>
+              </Bezel>
+            </div>
+            {inquiries.length > 0 ? (
+              <Bezel coreClassName="inquiry-list-core">
+                {inquiries.map((i) => (
+                  <article key={i.id}>
+                    <div>
+                      <h3>{i.title}</h3>
+                      <span>
+                        {i.reference} · Updated {i.updated}
+                      </span>
+                    </div>
+                    <StatusPill>{i.status}</StatusPill>
+                  </article>
+                ))}
+              </Bezel>
+            ) : (
+              <Bezel coreClassName="portal-empty">
+                <h3>No inquiries yet</h3>
+                <p>Use the form above to message our dealership team.</p>
+              </Bezel>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (page === 'profile' && !profile) {
+    return (
+      <div className="portal-page">
+        <AccountHeading
+          title="My account & profile"
+          subtitle="Manage personal information, account security, and communication preferences."
+        />
+        {loadError ? (
+          <p className="auth-alert" role="alert">
+            Could not load your profile: {loadError}
+          </p>
+        ) : (
+          <p role="status">Loading your profile…</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-page">
+      <AccountHeading
+        title="My account & profile"
+        subtitle="Manage personal information, account security, and communication preferences."
+      />
+      <div className="profile-layout">
+        <Bezel coreClassName="profile-aside-core">
+          <aside>
+            <button type="button" onClick={() => onNavigate('test-drives')}>
+              <IconCalendar />
+              <span>My test drives</span>
+            </button>
+            <button type="button" onClick={() => onNavigate('saved')}>
+              <IconBookmark />
+              <span>Saved vehicles</span>
+            </button>
+            <button type="button" onClick={() => onNavigate('notifications')}>
+              <IconBell />
+              <span>Notifications</span>
+            </button>
+          </aside>
+        </Bezel>
+
+        <Bezel coreClassName="profile-form-core">
+          <form
+            key={profile ? 'loaded' : 'empty'}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (profileSubmitting) return;
+              const d = new FormData(event.currentTarget);
+              const nextProfile: Profile = {
+                firstName: String(d.get('firstName')).trim(),
+                lastName: String(d.get('lastName')).trim(),
+                email: profile?.email ?? '',
+                phone: String(d.get('phone')).trim(),
+                street: String(d.get('street')).trim(),
+                city: String(d.get('city')).trim(),
+                province: String(d.get('province')).trim(),
+              };
+              setProfileSubmitting(true);
+              try {
+                await api.saveProfile(nextProfile);
+                setProfile(nextProfile);
+                onProfileSaved(nextProfile);
+                setSavedMessage('Profile changes saved');
+              } catch (err) {
+                setSavedMessage((err as Error).message);
+              } finally {
+                setProfileSubmitting(false);
+              }
+            }}
+          >
+            <h2>Personal information</h2>
+            <div className="profile-avatar">
+              {((profile?.firstName?.[0] ?? '') + (profile?.lastName?.[0] ?? '')).toUpperCase()}
+            </div>
+            <div className="portal-form-grid">
+              <label>
+                First name
+                <input name="firstName" required defaultValue={profile?.firstName} />
+              </label>
+              <label>
+                Last name
+                <input name="lastName" defaultValue={profile?.lastName} />
+              </label>
+              <label>
+                Email address
+                <input name="email" type="email" readOnly defaultValue={profile?.email} />
+              </label>
+              <label>
+                Mobile number
+                <input name="phone" defaultValue={profile?.phone} />
+              </label>
+              <label className="portal-full">
+                Street address
+                <input
+                  name="street"
+                  defaultValue={profile?.street}
+                  placeholder="House number, street, subdivision"
+                />
+              </label>
+              <label>
+                City / municipality
+                <input name="city" defaultValue={profile?.city} placeholder="Enter city" />
+              </label>
+              <label>
+                Province
+                <input name="province" defaultValue={profile?.province} placeholder="Enter province" />
+              </label>
+            </div>
+            <div className="profile-actions">
+              <span>{savedMessage}</span>
+              <CtaPill type="submit" disabled={profileSubmitting}>
+                {profileSubmitting ? 'Saving…' : 'Save changes'}
+              </CtaPill>
+            </div>
+          </form>
+        </Bezel>
+      </div>
+    </div>
+  );
+}
