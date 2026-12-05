@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
-  isValidTurnstileResponse,
   parseBearerToken,
   parseTestDriveSubmission,
   readBoundedJson,
@@ -20,17 +19,16 @@ const validSubmission = {
   email: 'aiko@example.com',
   phone: '+63 900 000 0000',
   consent: true,
-  turnstileToken: 'challenge-token',
 };
 
 test('accepts a complete valid test-drive submission', () => {
   assert.deepEqual(parseTestDriveSubmission(validSubmission, now), validSubmission);
 });
 
-test('rejects invalid dates, missing consent, and oversized challenge tokens', () => {
+test('rejects invalid dates, missing consent, and oversized phone numbers', () => {
   assert.equal(parseTestDriveSubmission({ ...validSubmission, date: '2026-02-30' }, now), null);
   assert.equal(parseTestDriveSubmission({ ...validSubmission, consent: false }, now), null);
-  assert.equal(parseTestDriveSubmission({ ...validSubmission, turnstileToken: 'x'.repeat(2049) }, now), null);
+  assert.equal(parseTestDriveSubmission({ ...validSubmission, phone: '1'.repeat(41) }, now), null);
 });
 
 test('rejects past dates and elapsed time slots in Manila time', () => {
@@ -52,13 +50,10 @@ test('reads bounded JSON and rejects oversized request bodies', async () => {
   await assert.rejects(readBoundedJson(oversizedRequest), RangeError);
 });
 
-test('rejects invalid bearer headers and mismatched Turnstile hosts', () => {
+test('parses bearer headers and rejects non-bearer schemes', () => {
   assert.deepEqual(parseBearerToken(null), { token: null, invalid: false });
   assert.deepEqual(parseBearerToken('Bearer valid-token'), { token: 'valid-token', invalid: false });
   assert.equal(parseBearerToken('Basic invalid-token').invalid, true);
-  assert.equal(isValidTurnstileResponse({ success: true, hostname: 'shop.example' }, 'shop.example'), true);
-  assert.equal(isValidTurnstileResponse({ success: true, hostname: 'other.example' }, 'shop.example'), false);
-  assert.equal(isValidTurnstileResponse({ success: false, hostname: 'shop.example' }, 'shop.example'), false);
 });
 
 test('fresh and upgrade schemas remove the direct customer inquiry policy', async () => {

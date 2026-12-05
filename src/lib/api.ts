@@ -201,7 +201,7 @@ export const api = {
   },
 
   // ----- test drives -----
-  async submitTestDrive(t: TestDriveInput, turnstileToken: string) {
+  async submitTestDrive(t: TestDriveInput) {
     if (!sb) {
       const drives = mem.get<TestDrive[]>('testdrives', []);
       mem.set('testdrives', [{ id: String(Date.now()), vehicle: t.vehicle.model, variant: t.variant, date: t.date, time: t.time, status: 'Scheduled' }, ...drives]);
@@ -209,11 +209,12 @@ export const api = {
     }
     const { data: session, error: sessionError } = await sb.auth.getSession();
     fail(sessionError);
+    if (!session.session?.access_token) throw new Error('Sign in to submit a test-drive request.');
     const response = await fetch('/api/test-drive', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}),
+        Authorization: `Bearer ${session.session.access_token}`,
       },
       body: JSON.stringify({
         vehicleId: t.vehicle.id,
@@ -225,7 +226,6 @@ export const api = {
         email: t.email,
         phone: t.phone,
         consent: true,
-        turnstileToken,
       }),
     });
     let result: { error?: string };

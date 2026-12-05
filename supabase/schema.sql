@@ -135,7 +135,7 @@ create view public.public_vehicles with (security_invoker = true) as
          v.variant_details
   from public.vehicles v
   where v.published and v.status in ('Available','Reserved')
-  order by v.model, v.year, (jsonb_array_length(v.variant_details) > 0) desc, v.price asc nulls last, v.created_at asc;
+  order by v.model, v.year, (jsonb_array_length(v.variant_details) > 0) desc, v.price asc nulls last, v.id asc;
 
 -- ---------- sales ----------
 create table public.sales (

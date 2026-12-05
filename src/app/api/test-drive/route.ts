@@ -8,7 +8,6 @@ export async function POST(request: Request) {
     env: process.env,
     allowedSlots: TEST_DRIVE_SLOTS,
     createClient,
-    fetchImpl: fetch,
   });
   return NextResponse.json(result.body, { status: result.status });
 }

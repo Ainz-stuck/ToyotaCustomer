@@ -3,13 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/check-env.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test",
-    "sync:turnstile": "node scripts/sync-turnstile.mjs"
+    "test": "node --test"
   },
   "dependencies": {
     "next": "16.4.6",

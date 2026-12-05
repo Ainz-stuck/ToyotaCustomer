@@ -1,5 +1,4 @@
 import {
-  isValidTurnstileResponse,
   parseBearerToken,
   parseTestDriveSubmission,
   readBoundedJson,
@@ -15,12 +14,11 @@ function result(errorOrBody, status) {
     : { status, body: errorOrBody };
 }
 
-export async function handleTestDrivePost(request, { env, allowedSlots, createClient, fetchImpl = fetch }) {
+export async function handleTestDrivePost(request, { env, allowedSlots, createClient }) {
   const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !turnstileSecret) {
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     console.error('Test-drive endpoint is missing server configuration.');
     return result('Test-drive requests are not configured.', 503);
   }
@@ -44,54 +42,31 @@ export async function handleTestDrivePost(request, { env, allowedSlots, createCl
     return result('Test-drive requests are temporarily unavailable.', 503);
   }
 
-  let challengeResponse;
-  try {
-    challengeResponse = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret: turnstileSecret, response: submission.turnstileToken }),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    return result('Verification is temporarily unavailable. Please try again.', 503);
+  const authorization = parseBearerToken(request.headers.get('authorization'));
+  if (authorization.invalid || !authorization.token) {
+    return result('Sign in to schedule a test drive.', 401);
   }
 
-  let challenge;
-  try {
-    challenge = await challengeResponse.json();
-  } catch {
-    return result('Verification is temporarily unavailable. Please try again.', 503);
-  }
-  if (!challengeResponse.ok) return result('Verification is temporarily unavailable. Please try again.', 503);
-  if (!isValidTurnstileResponse(challenge, new URL(request.url).hostname)) {
-    return result('Complete the verification and try again.', 400);
-  }
+  const userClient = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
+  if (userError || !userData?.user) return result('Your session is invalid. Sign in again.', 401);
 
   const service = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  let customerId = null;
-  const authorization = parseBearerToken(request.headers.get('authorization'));
-  if (authorization.invalid) return result('Your session is invalid. Sign in again.', 401);
-  if (authorization.token) {
-    const userClient = createClient(supabaseUrl, anonKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
-    if (userError || !userData?.user) return result('Your session is invalid. Sign in again.', 401);
-
-    const { data: customer, error: customerError } = await service
-      .from('customers')
-      .select('id')
-      .eq('user_id', userData.user.id)
-      .maybeSingle();
-    if (customerError) {
-      console.error('Test-drive customer lookup failed:', customerError.code);
-      return result('Could not link this request to your account.', 500);
-    }
-    if (!customer) return result('Your customer profile is not linked yet.', 409);
-    customerId = customer.id;
+  const { data: customer, error: customerError } = await service
+    .from('customers')
+    .select('id')
+    .eq('user_id', userData.user.id)
+    .maybeSingle();
+  if (customerError) {
+    console.error('Test-drive customer lookup failed:', customerError.code);
+    return result('Could not link this request to your account.', 500);
   }
+  if (!customer) return result('Your customer profile is not linked yet.', 409);
+  const customerId = customer.id;
 
   const fetchVehicle = (columns) =>
     service

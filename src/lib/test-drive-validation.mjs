@@ -25,12 +25,6 @@ export function parseBearerToken(authorization) {
     : { token: null, invalid: true };
 }
 
-export function isValidTurnstileResponse(challenge, hostname) {
-  return challenge?.success === true
-    && typeof challenge.hostname === 'string'
-    && challenge.hostname.toLowerCase() === hostname.toLowerCase();
-}
-
 function isFutureSchedule(date, time, now) {
   const localNow = manilaNow(now);
   const today = localNow.toISOString().slice(0, 10);
@@ -47,7 +41,7 @@ function isFutureSchedule(date, time, now) {
 export function parseTestDriveSubmission(value, now = new Date()) {
   if (!isRecord(value)) return null;
 
-  const fields = ['vehicleId', 'variant', 'date', 'time', 'firstName', 'lastName', 'email', 'phone', 'turnstileToken'];
+  const fields = ['vehicleId', 'variant', 'date', 'time', 'firstName', 'lastName', 'email', 'phone'];
   if (fields.some((field) => typeof value[field] !== 'string')) return null;
 
   const vehicleId = value.vehicleId.trim();
@@ -58,17 +52,16 @@ export function parseTestDriveSubmission(value, now = new Date()) {
   const lastName = value.lastName.trim();
   const email = value.email.trim();
   const phone = value.phone.trim();
-  const turnstileToken = value.turnstileToken.trim();
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(vehicleId)) return null;
   if (!variant || variant.length > 100 || !isDate(date) || !time || time.length > 30) return null;
   if (!isFutureSchedule(date, time, now)) return null;
   if (!firstName || firstName.length > 100 || !lastName || lastName.length > 100) return null;
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
-  if (!phone || phone.length > 40 || !turnstileToken || turnstileToken.length > 2048) return null;
+  if (!phone || phone.length > 40) return null;
   if (value.consent !== true) return null;
 
-  return { vehicleId, variant, date, time, firstName, lastName, email, phone, consent: true, turnstileToken };
+  return { vehicleId, variant, date, time, firstName, lastName, email, phone, consent: true };
 }
 
 const MAX_REQUEST_BYTES = 16 * 1024;

@@ -1,7 +1,6 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- vehicle photos use runtime-provided URLs */
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import Script from 'next/script';
 import { api, type PortalVehicle, type Profile, type Inquiry, type Notice, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME, TEST_DRIVE_SLOTS } from '../lib/config';
 import { formatPrice } from '../lib/format-price.mjs';
@@ -54,24 +53,6 @@ const portalNavigation: { id: CustomerPage; label: string }[] = [
   { id: 'inquiries', label: 'My Inquiries' },
   { id: 'help', label: 'Help' },
 ];
-
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (
-        container: HTMLElement,
-        options: {
-          sitekey: string;
-          callback: (token: string) => void;
-          'expired-callback': () => void;
-          'error-callback': () => void;
-        },
-      ) => string;
-      reset: (widgetId?: string) => void;
-      remove: (widgetId?: string) => void;
-    };
-  }
-}
 
 function Bezel({
   children,
@@ -1140,63 +1121,6 @@ function VehicleDetailsPage({
   );
 }
 
-function TurnstileWidget({ onToken, resetSignal }: { onToken: (token: string) => void; resetSignal: number }) {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const [scriptReady, setScriptReady] = useState(false);
-  const [widgetError, setWidgetError] = useState('');
-  const container = useRef<HTMLDivElement>(null);
-  const widgetId = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!siteKey || !scriptReady || !container.current || !window.turnstile) return;
-    const id = window.turnstile.render(container.current, {
-      sitekey: siteKey,
-      callback: (token) => {
-        setWidgetError('');
-        onToken(token);
-      },
-      'expired-callback': () => {
-        onToken('');
-        setWidgetError('Verification expired. Complete the check again.');
-      },
-      'error-callback': () => {
-        onToken('');
-        setWidgetError('Could not complete verification. Please try again.');
-      },
-    });
-    widgetId.current = id;
-    return () => {
-      window.turnstile?.remove(id);
-      widgetId.current = null;
-    };
-  }, [onToken, scriptReady, siteKey]);
-
-  useEffect(() => {
-    if (resetSignal > 0 && widgetId.current) {
-      window.turnstile?.reset(widgetId.current);
-      onToken('');
-    }
-  }, [onToken, resetSignal]);
-
-  if (!siteKey) return <p className="auth-alert" role="alert">Test-drive verification is not configured.</p>;
-  return (
-    <>
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-        strategy="afterInteractive"
-        onReady={() => setScriptReady(true)}
-        onError={() => setWidgetError('Could not load verification. Refresh the page and try again.')}
-      />
-      <div ref={container} aria-label="Complete the security check" />
-      {widgetError && (
-        <p className="auth-alert" role="alert">
-          {widgetError}
-        </p>
-      )}
-    </>
-  );
-}
-
 function BookingSection({ number, title, children }: { number: string; title: string; children: ReactNode }) {
   return (
     <Bezel coreClassName="booking-section-core">
@@ -1225,8 +1149,6 @@ function TestDrivePage({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const preferredDateInput = useRef<HTMLInputElement>(null);
-  const [captchaToken, setCaptchaToken] = useState('');
-  const [captchaReset, setCaptchaReset] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const variantChoices = useMemo(() => [...vehicle.variants, 'Not sure yet'], [vehicle.variants]);
@@ -1239,32 +1161,27 @@ function TestDrivePage({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (api.live && !captchaToken) {
-      setError('Complete the security check before submitting.');
+    if (!isCustomer) {
+      setError('Sign in to submit a test-drive request.');
       return;
     }
     const d = new FormData(event.currentTarget);
     setError('');
     setSubmitting(true);
     try {
-      await api.submitTestDrive(
-        {
-          vehicle,
-          variant: String(d.get('variant')),
-          date: String(d.get('date')),
-          time: String(d.get('time')),
-          firstName: String(d.get('firstName')),
-          lastName: String(d.get('lastName')),
-          email: String(d.get('email')),
-          phone: String(d.get('phone')),
-        },
-        captchaToken,
-      );
+      await api.submitTestDrive({
+        vehicle,
+        variant: String(d.get('variant')),
+        date: String(d.get('date')),
+        time: String(d.get('time')),
+        firstName: String(d.get('firstName')),
+        lastName: String(d.get('lastName')),
+        email: String(d.get('email')),
+        phone: String(d.get('phone')),
+      });
       setSubmitted(true);
     } catch (e) {
       setError((e as Error).message);
-      setCaptchaToken('');
-      setCaptchaReset((reset) => reset + 1);
     } finally {
       setSubmitting(false);
     }
@@ -1377,12 +1294,10 @@ function TestDrivePage({
           <span>I agree to be contacted by the dealership regarding this request.</span>
         </label>
 
-        {api.live && <TurnstileWidget onToken={setCaptchaToken} resetSignal={captchaReset} />}
-
         <CtaPill
           type="submit"
           className="booking-submit"
-          disabled={submitting || (api.live && !captchaToken)}
+          disabled={submitting}
         >
           {submitting ? 'Submitting…' : 'Submit test drive request'}
         </CtaPill>
@@ -2038,8 +1953,9 @@ export function CustomerPortal({
     };
   }, [isCustomer, accountKey]);
 
+  const protectedPages: CustomerPage[] = ['test-drive', 'test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
+
   function protectedNavigate(nextPage: CustomerPage) {
-    const protectedPages: CustomerPage[] = ['test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
     if (protectedPages.includes(nextPage) && !isCustomer) onSignIn();
     else {
       if (nextPage === 'vehicles') setCatalogCategory('All');
@@ -2051,6 +1967,10 @@ export function CustomerPortal({
   function chooseVehicle(vehicle: PortalVehicle, nextPage: CustomerPage) {
     setSelected(vehicle);
     setSelectedVariant(vehicle.variants[0] ?? '');
+    if (nextPage === 'test-drive' && !isCustomer) {
+      onSignIn();
+      return;
+    }
     if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
     setPage(nextPage);
   }
@@ -2135,6 +2055,16 @@ export function CustomerPortal({
           onBack={() => setPage('vehicles')}
         />
       );
+    } else if (!isCustomer) {
+      content = (
+        <div className="portal-page">
+          <Bezel coreClassName="portal-empty">
+            <h3>Customer sign in required</h3>
+            <p>Sign in to your Toyota customer account to schedule a test drive.</p>
+            <CtaPill onClick={onSignIn}>Customer sign in</CtaPill>
+          </Bezel>
+        </div>
+      );
     } else {
       content = (
         <TestDrivePage
@@ -2142,7 +2072,7 @@ export function CustomerPortal({
           vehicle={selectedVehicle}
           initialVariant={selectedVariant}
           isCustomer={isCustomer}
-          onComplete={() => setPage(isCustomer ? 'test-drives' : 'vehicles')}
+          onComplete={() => setPage('test-drives')}
         />
       );
     }
@@ -2192,7 +2122,7 @@ export function CustomerPortal({
         onSignIn={onSignIn}
         isCustomer={isCustomer}
         onLogout={() => {
-          if (['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
+          if (protectedPages.includes(page)) {
             setPage('home');
           }
           onLogout();
