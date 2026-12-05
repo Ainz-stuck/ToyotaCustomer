@@ -17,7 +17,7 @@ npm test
    The lineup also includes provisional Philippine starting prices and key specifications from [Zigwheels Philippines](https://www.zigwheels.ph/new-cars/toyota), checked December 2, 2026; Hilux Fleet uses Toyota Philippines data. These are references, not dealership offers, and may differ from Toyota's official [price list](https://toyota.com.ph/price-list): verify before use and clear `catalog_source` when replacing a reference with verified dealership pricing. The Land Cruiser FJ price is not announced. The customer catalog displays each published vehicle's price, year, category, seating, summary, and variants; records without a price show “Price on request.”
 3. Project Settings > API: copy the Project URL and anon public key into `.env.local`.
 4. Keep the service role key server-only in `SUPABASE_SERVICE_ROLE_KEY`. It is used by the test-drive endpoint and must never use a `NEXT_PUBLIC_` name.
-5. Configure a Cloudflare Turnstile widget for your site and add its site and secret keys to `.env.local`.
+5. Configure a Cloudflare Turnstile widget for your site and add its site and secret keys to `.env.local` (or run `npm run sync:turnstile` with a `Turnstile:Edit` Cloudflare API token to allowlist `toyota-customer.vercel.app`/`localhost`, rotate `TURNSTILE_SECRET_KEY`, and update Vercel + `.env.local` without printing secrets). `npm run dev` checks `.env.local` automatically via `predev`.
 6. Auth > URL Configuration: add your site URL (and http://localhost:3000) to the redirect list.
 7. Optional: set `NEXT_PUBLIC_ADMIN_URL` so the "Staff portal" link opens the admin app.
 
