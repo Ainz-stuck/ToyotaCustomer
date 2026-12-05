@@ -1155,41 +1155,19 @@
 
 .experience-art {
   position: relative;
-  display: grid;
   min-height: 440px;
-  place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 65% 30%, rgba(229, 0, 34, 0.38), transparent 42%),
-    linear-gradient(155deg, #272523 0%, #141312 100%);
-  color: #ffffff;
+  background: #141312;
 }
 
-.experience-art-mark {
-  display: grid;
-  place-items: center;
-  gap: 14px;
-  text-align: center;
-}
-
-.experience-art-mark > span {
-  display: grid;
-  width: 112px;
-  height: 78px;
-  place-items: center;
-  border: 2px solid var(--crimson);
-  border-radius: 50%;
-  color: var(--crimson);
-  font-size: 42px;
-  font-weight: 800;
-}
-
-.experience-art-mark small {
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+.experience-art img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .experience-copy {

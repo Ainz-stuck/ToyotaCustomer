@@ -719,10 +719,10 @@ function HomePage({
       <section className="experience-section">
         <Bezel coreClassName="experience-banner">
           <div className="experience-art">
-            <div className="experience-art-mark">
-              <span>T</span>
-              <small>Showroom Concierge</small>
-            </div>
+            <img
+              src="/images/gr-supra-showroom.jpg"
+              alt="Red Toyota GR Supra parked in an industrial showroom studio"
+            />
           </div>
           <div className="experience-copy">
             <h2>
