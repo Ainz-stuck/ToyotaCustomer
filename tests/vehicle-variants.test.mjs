@@ -17,6 +17,9 @@ test('includes all 32 Toyota Negros Occidental models with clean valid variants'
       assert.ok(variant.price === null || variant.price >= 0, `${slug} negative variant price`);
       assert.doesNotMatch(variant.engine ?? '', /FULL SPECS/i);
       assert.doesNotMatch(variant.transmission ?? '', /FULL SPECS/i);
+      if (/M\/T/i.test(variant.name)) {
+        assert.doesNotMatch(`${variant.engine ?? ''} ${variant.transmission ?? ''}`, /\b(CVT|A\/T|AT)\b/i, `${slug} ${variant.name}`);
+      }
     }
   }
 
@@ -39,5 +42,12 @@ test('schema and lineup SQL expose variant_details safely on public_vehicles', a
     if (prices.length > 0) {
       assert.equal(variants[0].price, Math.min(...prices), `${slug} first variant should be lowest priced`);
     }
+  }
+  const sqlVariants = new Map();
+  for (const match of lineup.matchAll(/^\s*\('([^']+)',[\s\S]*?'(\[.*?\])'::jsonb\),?$/gm)) {
+    sqlVariants.set(match[1].toLowerCase().replace(/\s+/g, '-'), JSON.parse(match[2]));
+  }
+  for (const [slug, variants] of Object.entries(toyotaVariantCatalog)) {
+    assert.deepEqual(sqlVariants.get(slug), variants, `${slug} SQL variant_details must match vehicle-variants.mjs`);
   }
 });

@@ -1805,7 +1805,7 @@ function AccountPage({
           >
             <h2>Personal information</h2>
             <div className="profile-avatar">
-              {(profile?.firstName?.[0] ?? '') + (profile?.lastName?.[0] ?? '')}
+              {((profile?.firstName?.[0] ?? '') + (profile?.lastName?.[0] ?? '')).toUpperCase()}
             </div>
             <div className="portal-form-grid">
               <label>
