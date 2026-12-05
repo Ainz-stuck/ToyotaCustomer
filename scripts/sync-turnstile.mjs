@@ -104,8 +104,15 @@ async function upsertVercelViaApi({ token, projectId, teamId, vars }) {
   }
 }
 
-function upsertVercelViaCli(vars) {
+function runVercelCli(args, options = {}) {
   const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  return spawnSync(npxCmd, args, {
+    ...options,
+    shell: process.platform === 'win32',
+  });
+}
+
+function upsertVercelViaCli(vars) {
   for (const item of vars) {
     const cliType = item.type === 'sensitive' ? 'secret' : 'config';
     const args = [
@@ -120,9 +127,10 @@ function upsertVercelViaCli(vars) {
       '--force',
       '--yes',
     ];
-    const run = spawnSync(npxCmd, args, { input: `${item.value}\n`, encoding: 'utf8' });
+    const run = runVercelCli(args, { input: `${item.value}\n`, encoding: 'utf8' });
     if (run.status !== 0) {
-      throw new Error(`Vercel CLI failed syncing ${item.key}. Ensure "npx vercel link" is configured and logged in.`);
+      const reason = run.error?.message || run.stderr?.trim() || 'Ensure "npx vercel link" is configured and logged in.';
+      throw new Error(`Vercel CLI failed syncing ${item.key}: ${reason}`);
     }
   }
 }
@@ -158,14 +166,29 @@ async function main() {
   });
   console.log(`[sync:turnstile] Cloudflare widget domains verified: ${nextDomains.join(', ')}.`);
 
-  const grace = process.argv.includes('--grace');
+  const immediate = process.argv.includes('--immediate');
   const rotated = await cfRequest(cfToken, `/accounts/${accountId}/challenges/widgets/${siteKey}/rotate_secret`, {
     method: 'POST',
-    body: JSON.stringify({ invalidate_immediately: !grace }),
+    body: JSON.stringify({ invalidate_immediately: immediate }),
   });
   const rotatedSecret = rotated?.secret;
   if (!rotatedSecret) throw new Error('Cloudflare did not return a rotated secret.');
-  console.log(`[sync:turnstile] Rotated Turnstile secret (${grace ? '2h grace' : 'immediate'}).`);
+  console.log(`[sync:turnstile] Rotated Turnstile secret (${immediate ? 'immediate' : '2h grace'}).`);
+
+  let serviceRole = localVars.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+  if (!serviceRole && process.stdin.isTTY) {
+    serviceRole = await promptLine(
+      'Optional Supabase service_role key for .env.local (Enter to skip): ',
+      true,
+    );
+  }
+  const updates = {
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: siteKey,
+    TURNSTILE_SECRET_KEY: rotatedSecret,
+    ...(serviceRole ? { SUPABASE_SERVICE_ROLE_KEY: serviceRole } : {}),
+  };
+  writeFileSync(envLocalPath, upsertEnvContent(existingLocal, updates), 'utf8');
+  console.log('[sync:turnstile] Saved rotated keys to .env.local.');
 
   const localOnly = process.argv.includes('--local-only');
   if (!localOnly) {
@@ -184,27 +207,11 @@ async function main() {
     console.log('[sync:turnstile] Updated Vercel Production & Preview environment variables.');
   }
 
-  let serviceRole = localVars.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
-  if (!serviceRole && process.stdin.isTTY) {
-    serviceRole = await promptLine(
-      'Optional Supabase service_role key for .env.local (Enter to skip): ',
-      true,
-    );
-  }
-  const updates = {
-    NEXT_PUBLIC_TURNSTILE_SITE_KEY: siteKey,
-    TURNSTILE_SECRET_KEY: rotatedSecret,
-    ...(serviceRole ? { SUPABASE_SERVICE_ROLE_KEY: serviceRole } : {}),
-  };
-  writeFileSync(envLocalPath, upsertEnvContent(existingLocal, updates), 'utf8');
-  console.log('[sync:turnstile] Updated .env.local.');
-
   if (!serviceRole) {
     console.warn('[sync:turnstile] Note: SUPABASE_SERVICE_ROLE_KEY is still missing in .env.local; live test drives on localhost require it.');
   }
   if (!localOnly && process.argv.includes('--deploy')) {
-    const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const deploy = spawnSync(npxCmd, ['--yes', 'vercel@latest', 'deploy', '--prod', '--yes'], { stdio: 'inherit' });
+    const deploy = runVercelCli(['--yes', 'vercel@latest', 'deploy', '--prod', '--yes'], { stdio: 'inherit' });
     if (deploy.status !== 0) throw new Error('Vercel production deployment failed.');
   }
 }
