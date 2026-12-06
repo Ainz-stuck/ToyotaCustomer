@@ -154,4 +154,6 @@ grant select on table public.inquiries_services to authenticated;
 revoke all on function public.create_customer_inquiry_service(text, text, text, date) from public, anon;
 grant execute on function public.create_customer_inquiry_service(text, text, text, date) to authenticated;
 
+notify pgrst, 'reload schema';
+
 commit;

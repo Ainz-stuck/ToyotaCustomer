@@ -51,6 +51,7 @@ export function AccountPage({
   const [testDrives, setTestDrives] = useState<TestDrive[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
+  const [msgIsError, setMsgIsError] = useState(false);
   const [inquirySubmitting, setInquirySubmitting] = useState(false);
   const [inquiryQuery, setInquiryQuery] = useState('');
   const [inquiryStatus, setInquiryStatus] = useState('All');
@@ -279,6 +280,7 @@ export function AccountPage({
                   serviceDate: String(d.get('serviceDate') ?? '') || null,
                 });
                 f.reset();
+                setMsgIsError(false);
                 setMsg('Request submitted');
                 try {
                   setInquiries(await api.listInquiries());
@@ -288,6 +290,7 @@ export function AccountPage({
                   setLoadError((error as Error).message);
                 }
               } catch (err) {
+                setMsgIsError(true);
                 setMsg((err as Error).message);
               } finally {
                 setInquirySubmitting(false);
@@ -333,7 +336,9 @@ export function AccountPage({
               </label>
             </div>
             <div className="profile-actions">
-              <span role="status">{msg}</span>
+              <span className={msgIsError ? 'auth-alert' : ''} role={msgIsError ? 'alert' : 'status'}>
+                {msg}
+              </span>
               <CtaPill type="submit" disabled={inquirySubmitting}>
                 {inquirySubmitting ? 'Submitting…' : 'Submit request'}
               </CtaPill>

@@ -189,19 +189,24 @@ export const api = {
   // ----- inquiries & services -----
   async listInquiries(): Promise<Inquiry[]> {
     if (!sb) return mem.get<Inquiry[]>('inquiries_services', []);
-    const { data, error } = await sb
-      .from('inquiries_services')
-      .select('id, vehicle_name, category, details, service_date, status, created_at')
-      .order('created_at', { ascending: false });
-    fail(error);
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      vehicle: row.vehicle_name ?? 'General inquiry',
+    const { data: session, error: sessionError } = await sb.auth.getSession();
+    fail(sessionError);
+    if (!session.session?.access_token) throw new Error('You must be signed in.');
+    const response = await fetch('/api/inquiries-services', {
+      headers: { Authorization: `Bearer ${session.session.access_token}` },
+    });
+    let payload: { items?: Array<Record<string, unknown>>; error?: string };
+    try { payload = await response.json() as { items?: Array<Record<string, unknown>>; error?: string }; }
+    catch { throw new Error('The inquiries & services endpoint returned an invalid response.'); }
+    if (!response.ok) throw new Error(payload.error ?? 'Could not load your inquiries and service requests.');
+    return (payload.items ?? []).map((row) => ({
+      id: String(row.id ?? ''),
+      vehicle: typeof row.vehicle_name === 'string' && row.vehicle_name ? row.vehicle_name : 'General inquiry',
       category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
-      details: row.details ?? '',
-      serviceDate: row.service_date ? day(row.service_date) : '',
-      status: row.status ?? 'New',
-      created: day(row.created_at),
+      details: typeof row.details === 'string' ? row.details : '',
+      serviceDate: typeof row.service_date === 'string' && row.service_date ? day(row.service_date) : '',
+      status: typeof row.status === 'string' && row.status ? row.status : 'New',
+      created: day(String(row.created_at ?? new Date().toISOString())),
     }));
   },
   async createInquiry(input: InquiryInput) {
@@ -223,12 +228,20 @@ export const api = {
       ]);
       return;
     }
-    const { error } = await sb.rpc('create_customer_inquiry_service', {
-      p_vehicle_name: normalized.vehicleName,
-      p_category: normalized.category,
-      p_details: normalized.details,
-      p_service_date: normalized.serviceDate,
+    const { data: session, error: sessionError } = await sb.auth.getSession();
+    fail(sessionError);
+    if (!session.session?.access_token) throw new Error('You must be signed in.');
+    const response = await fetch('/api/inquiries-services', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.session.access_token}`,
+      },
+      body: JSON.stringify(normalized),
     });
-    fail(error);
+    let payload: { error?: string };
+    try { payload = await response.json() as { error?: string }; }
+    catch { throw new Error('The inquiries & services endpoint returned an invalid response.'); }
+    if (!response.ok) throw new Error(payload.error ?? 'Could not save your inquiry or service request.');
   },
 };
