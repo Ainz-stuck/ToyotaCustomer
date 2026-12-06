@@ -60,7 +60,7 @@ const portalNavigation: { id: CustomerPage; label: string }[] = [
   { id: 'vehicles', label: 'Vehicles' },
   { id: 'test-drive', label: 'Test Drive' },
   { id: 'test-drives', label: 'My Test Drives' },
-  { id: 'inquiries', label: 'My Inquiries' },
+  { id: 'inquiries', label: 'Inquiries & services' },
   { id: 'help', label: 'Help' },
 ];
 
@@ -314,7 +314,7 @@ function PortalFooter({
             <strong>Explore</strong>
             <button type="button" onClick={() => onNavigate('vehicles')}>Vehicles</button>
             <button type="button" onClick={() => onNavigate('test-drive')}>Book a test drive</button>
-            <button type="button" onClick={() => onNavigate('inquiries')}>Submit an inquiry</button>
+            <button type="button" onClick={() => onNavigate('inquiries')}>Inquiries &amp; services</button>
           </div>
           <div className="portal-footer-col">
             <strong>Customer</strong>
@@ -692,6 +692,7 @@ export function CustomerPortal({
   }, [isCustomer, accountKey]);
 
   const [catalogCategory, setCatalogCategory] = useState('All');
+  const [inquiryVehicle, setInquiryVehicle] = useState('');
 
   useEffect(() => {
     if (!isCustomer) return;
@@ -722,6 +723,7 @@ export function CustomerPortal({
     else {
       if (nextPage === 'vehicles') setCatalogCategory('All');
       if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
+      if (nextPage === 'inquiries') setInquiryVehicle('');
       setPage(nextPage);
     }
   }
@@ -813,7 +815,14 @@ export function CustomerPortal({
           saved={savedIds.includes(selectedVehicle.id)}
           onSave={() => toggleSaved(selectedVehicle.id)}
           onTestDrive={() => protectedNavigate('test-drive')}
-          onInquiry={() => protectedNavigate('inquiries')}
+          onInquiry={() => {
+            if (!isCustomer) {
+              onSignIn();
+              return;
+            }
+            setInquiryVehicle(`Toyota ${selectedVehicle.model}`);
+            setPage('inquiries');
+          }}
           onBack={() => setPage('vehicles')}
         />
       );
@@ -850,6 +859,7 @@ export function CustomerPortal({
         onRemoveSaved={toggleSaved}
         savedLoadError={savedLoadError}
         savedLoading={!savedLoaded}
+        initialInquiryVehicle={inquiryVehicle}
         onProfileSaved={(saved) =>
           setIdentityAccount({
             key: accountKey,

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { normalizeInquirySubject } from './inquiry-validation.mjs';
+import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
 import { getSupabaseConfig } from './supabase-config.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
@@ -8,7 +8,23 @@ export type { PortalVehicle, VehicleVariant };
 
 // ---- Types the UI uses ----
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
-export type Inquiry = { id: string; reference: string; title: string; status: 'Pending' | 'Responded' | 'Closed'; updated: string };
+export type InquiryCategory = 'Car inquiry' | 'Service & repair';
+export type InquiryStatus = 'New' | 'In progress' | 'Waiting parts' | 'Completed';
+export type Inquiry = {
+  id: string;
+  vehicle: string;
+  category: InquiryCategory;
+  details: string;
+  serviceDate: string;
+  status: InquiryStatus | string;
+  created: string;
+};
+export type InquiryInput = {
+  vehicleName: string;
+  category: InquiryCategory;
+  details: string;
+  serviceDate?: string | null;
+};
 export type Notice = { id: string; title: string; body: string; read: boolean; date: string };
 export type TestDrive = { id: string; vehicle: string; variant: string; date: string; time: string; status: string };
 export type TestDriveInput = { vehicle: PortalVehicle; variant: string; date: string; time: string; firstName: string; lastName: string; email: string; phone: string };
@@ -24,7 +40,11 @@ const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
 };
-const day = (d: string) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const day = (d: string) =>
+  new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
 async function currentUserId(): Promise<string> {
   const { data: { user }, error } = await sb!.auth.getUser();
@@ -166,25 +186,48 @@ export const api = {
     return (data ?? []).map((n) => ({ id: n.id, title: n.title, body: n.body ?? '', read: n.read, date: day(n.created_at) }));
   },
 
-  // ----- inquiries -----
+  // ----- inquiries & services -----
   async listInquiries(): Promise<Inquiry[]> {
-    if (!sb) return mem.get<Inquiry[]>('inquiries', []);
-    const { data, error } = await sb.from('inquiries').select('id, reference, subject, status, updated_at').order('updated_at', { ascending: false }); fail(error);
-    return (data ?? []).map((i) => ({ id: i.id, reference: i.reference, title: i.subject ?? 'General inquiry', status: i.status, updated: day(i.updated_at) }));
+    if (!sb) return mem.get<Inquiry[]>('inquiries_services', []);
+    const { data, error } = await sb
+      .from('inquiries_services')
+      .select('id, vehicle_name, category, details, service_date, status, created_at')
+      .order('created_at', { ascending: false });
+    fail(error);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      vehicle: row.vehicle_name ?? 'General inquiry',
+      category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
+      details: row.details ?? '',
+      serviceDate: row.service_date ? day(row.service_date) : '',
+      status: row.status ?? 'New',
+      created: day(row.created_at),
+    }));
   },
-  async createInquiry(vehicleId: string | null, subject: string, message: string) {
-    const normalizedSubject = normalizeInquirySubject(subject);
-    if (!message.trim() || message.length > 4000) throw new Error('Message must be between 1 and 4000 characters.');
+  async createInquiry(input: InquiryInput) {
+    const normalized = normalizeInquiryServiceInput(input);
     if (!sb) {
       const now = Date.now();
-      const inquiries = mem.get<(Inquiry & { message?: string })[]>('inquiries', []);
-      mem.set('inquiries', [{ id: String(now), reference: `INQ-DEMO-${String(now).slice(-5)}`, title: normalizedSubject, message, status: 'Pending', updated: day(new Date(now).toISOString()) }, ...inquiries]);
+      const inquiries = mem.get<Inquiry[]>('inquiries_services', []);
+      mem.set('inquiries_services', [
+        {
+          id: String(now),
+          vehicle: normalized.vehicleName,
+          category: normalized.category,
+          details: normalized.details,
+          serviceDate: normalized.serviceDate ? day(normalized.serviceDate) : '',
+          status: 'New',
+          created: day(new Date(now).toISOString()),
+        },
+        ...inquiries,
+      ]);
       return;
     }
-    const { error } = await sb.rpc('create_customer_inquiry', {
-      p_vehicle_id: vehicleId,
-      p_subject: normalizedSubject,
-      p_body: message,
+    const { error } = await sb.rpc('create_customer_inquiry_service', {
+      p_vehicle_name: normalized.vehicleName,
+      p_category: normalized.category,
+      p_details: normalized.details,
+      p_service_date: normalized.serviceDate,
     });
     fail(error);
   },

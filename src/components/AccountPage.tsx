@@ -1,7 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { api, type Inquiry, type Notice, type PortalVehicle, type Profile, type TestDrive } from '../lib/api';
-import { CtaPill, IconBell, IconBookmark, IconCalendar, IconCheck } from './Icons';
+import {
+  api,
+  type Inquiry,
+  type InquiryCategory,
+  type Notice,
+  type PortalVehicle,
+  type Profile,
+  type TestDrive,
+} from '../lib/api';
+import { INQUIRY_CATEGORIES, INQUIRY_STATUSES } from '../lib/inquiry-validation.mjs';
+import { CtaPill, IconBell, IconBookmark, IconCalendar, IconCheck, IconSearch } from './Icons';
 import { Bezel, type CustomerPage, StatusPill, VehicleCard } from './PortalShared';
 
 function AccountHeading({ title, subtitle }: { title: string; subtitle: string }) {
@@ -22,6 +31,7 @@ export function AccountPage({
   onRemoveSaved,
   savedLoadError,
   savedLoading,
+  initialInquiryVehicle = '',
   onProfileSaved,
 }: {
   onChoose: (vehicle: PortalVehicle, page: CustomerPage) => void;
@@ -32,6 +42,7 @@ export function AccountPage({
   onRemoveSaved: (id: string) => void;
   savedLoadError: string;
   savedLoading: boolean;
+  initialInquiryVehicle?: string;
   onProfileSaved: (profile: Profile) => void;
 }) {
   const [savedMessage, setSavedMessage] = useState('');
@@ -41,6 +52,8 @@ export function AccountPage({
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
   const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [inquiryQuery, setInquiryQuery] = useState('');
+  const [inquiryStatus, setInquiryStatus] = useState('All');
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [loadedPage, setLoadedPage] = useState<CustomerPage | null>(null);
@@ -230,11 +243,25 @@ export function AccountPage({
   }
 
   if (page === 'inquiries') {
+    const vehicleOptions = vehicles.map((v) => `Toyota ${v.model}`);
+    const defaultVehicle =
+      initialInquiryVehicle && vehicleOptions.includes(initialInquiryVehicle)
+        ? initialInquiryVehicle
+        : 'General inquiry';
+    const normalizedQuery = inquiryQuery.trim().toLowerCase();
+    const filteredInquiries = inquiries.filter((entry) => {
+      if (inquiryStatus !== 'All' && entry.status !== inquiryStatus) return false;
+      if (!normalizedQuery) return true;
+      return `${entry.vehicle} ${entry.category} ${entry.details} ${entry.status}`
+        .toLowerCase()
+        .includes(normalizedQuery);
+    });
+
     return (
       <div className="portal-page">
         <AccountHeading
-          title="My inquiries"
-          subtitle="Keep track of vehicle questions and dealership conversations."
+          title="Inquiries & services"
+          subtitle="Track your car inquiries alongside vehicle service and repair requests."
         />
         <Bezel coreClassName="profile-form-core">
           <form
@@ -245,13 +272,14 @@ export function AccountPage({
               const d = new FormData(f);
               setInquirySubmitting(true);
               try {
-                await api.createInquiry(
-                  String(d.get('vehicle')) || null,
-                  String(d.get('subject')),
-                  String(d.get('message')),
-                );
+                await api.createInquiry({
+                  vehicleName: String(d.get('vehicle') ?? 'General inquiry'),
+                  category: String(d.get('category')) as InquiryCategory,
+                  details: String(d.get('details') ?? ''),
+                  serviceDate: String(d.get('serviceDate') ?? '') || null,
+                });
                 f.reset();
-                setMsg('Inquiry sent');
+                setMsg('Request submitted');
                 try {
                   setInquiries(await api.listInquiries());
                   setLoadError('');
@@ -266,32 +294,48 @@ export function AccountPage({
               }
             }}
           >
-            <h2>New inquiry</h2>
+            <h2>New inquiry or service request</h2>
             <div className="portal-form-grid">
               <label>
-                Vehicle
-                <select name="vehicle" defaultValue="">
-                  <option value="">General inquiry</option>
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      Toyota {v.model}
+                Type
+                <select name="category" defaultValue="Car inquiry">
+                  {INQUIRY_CATEGORIES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Subject
-                <input name="subject" required maxLength={120} />
+                Vehicle
+                <select key={defaultVehicle} name="vehicle" defaultValue={defaultVehicle}>
+                  <option value="General inquiry">General inquiry</option>
+                  {vehicleOptions.map((label) => (
+                    <option key={label} value={label}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Preferred date (optional)
+                <input name="serviceDate" type="date" />
               </label>
               <label className="portal-full">
-                Message
-                <textarea name="message" required rows={3} maxLength={4000} />
+                Inquiry or service details
+                <textarea
+                  name="details"
+                  required
+                  rows={3}
+                  maxLength={4000}
+                  placeholder="e.g. Financing quote or brake pad repair"
+                />
               </label>
             </div>
             <div className="profile-actions">
-              <span>{msg}</span>
+              <span role="status">{msg}</span>
               <CtaPill type="submit" disabled={inquirySubmitting}>
-                {inquirySubmitting ? 'Sending…' : 'Send inquiry'}
+                {inquirySubmitting ? 'Submitting…' : 'Submit request'}
               </CtaPill>
             </div>
           </form>
@@ -299,34 +343,80 @@ export function AccountPage({
 
         {loadError ? (
           <p className="auth-alert" role="alert">
-            Could not load inquiries: {loadError}
+            Could not load inquiries &amp; services: {loadError}
           </p>
         ) : loadedPage !== page ? (
-          <p role="status">Loading inquiries…</p>
+          <p role="status">Loading inquiries &amp; services…</p>
         ) : (
           <>
             <div className="account-metrics">
               <Bezel coreClassName="account-metric-core">
                 <strong>{inquiries.length}</strong>
-                <span>Total inquiries</span>
+                <span>Total entries</span>
+                <small>Inquiries and service jobs</small>
               </Bezel>
               <Bezel coreClassName="account-metric-core">
-                <strong>{inquiries.filter((i) => i.status === 'Pending').length}</strong>
-                <span>Awaiting response</span>
+                <strong>{inquiries.filter((i) => i.category === 'Car inquiry').length}</strong>
+                <span>Car inquiries</span>
+                <small>Customer questions by model</small>
               </Bezel>
               <Bezel coreClassName="account-metric-core">
-                <strong>{inquiries.filter((i) => i.status === 'Responded').length}</strong>
-                <span>Responded</span>
+                <strong>{inquiries.filter((i) => i.category === 'Service & repair').length}</strong>
+                <span>Service &amp; repair</span>
+                <small>Maintenance and repair requests</small>
+              </Bezel>
+              <Bezel coreClassName="account-metric-core">
+                <strong>{inquiries.filter((i) => i.status === 'Completed').length}</strong>
+                <span>Completed</span>
+                <small>Resolved or finished</small>
               </Bezel>
             </div>
-            {inquiries.length > 0 ? (
+
+            <div className="inquiry-queue-head">
+              <div>
+                <h2>Inquiries &amp; service queue</h2>
+                <span>
+                  {filteredInquiries.length} {filteredInquiries.length === 1 ? 'record' : 'records'}
+                </span>
+              </div>
+              <div className="inquiry-queue-controls">
+                <label className="catalog-search-box" aria-label="Search records">
+                  <IconSearch />
+                  <input
+                    value={inquiryQuery}
+                    onChange={(event) => setInquiryQuery(event.target.value)}
+                    placeholder="Search records"
+                  />
+                </label>
+                <label className="catalog-sort-field">
+                  <select
+                    aria-label="Filter by status"
+                    value={inquiryStatus}
+                    onChange={(event) => setInquiryStatus(event.target.value)}
+                  >
+                    <option value="All">All statuses</option>
+                    {INQUIRY_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {filteredInquiries.length > 0 ? (
               <Bezel coreClassName="inquiry-list-core">
-                {inquiries.map((i) => (
+                {filteredInquiries.map((i) => (
                   <article key={i.id}>
                     <div>
-                      <h3>{i.title}</h3>
+                      <div className="inquiry-entry-top">
+                        <h3>{i.vehicle}</h3>
+                        <span className="inquiry-type-badge">{i.category}</span>
+                      </div>
+                      <p className="inquiry-details-copy">{i.details}</p>
                       <span>
-                        {i.reference} · Updated {i.updated}
+                        {i.serviceDate ? `Preferred date ${i.serviceDate} · ` : ''}Submitted {i.created}
                       </span>
                     </div>
                     <StatusPill>{i.status}</StatusPill>
@@ -335,8 +425,12 @@ export function AccountPage({
               </Bezel>
             ) : (
               <Bezel coreClassName="portal-empty">
-                <h3>No inquiries yet</h3>
-                <p>Use the form above to message our dealership team.</p>
+                <h3>{inquiries.length === 0 ? 'No inquiries or services yet' : 'No matching records'}</h3>
+                <p>
+                  {inquiries.length === 0
+                    ? 'Use the form above to send a car inquiry or schedule a service request.'
+                    : 'Try changing your search or status filter.'}
+                </p>
               </Bezel>
             )}
           </>

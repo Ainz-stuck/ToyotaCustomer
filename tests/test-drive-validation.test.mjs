@@ -78,4 +78,10 @@ test('fresh and upgrade schemas remove the direct customer inquiry policy', asyn
   for (const sql of [schema, hardening]) {
     assert.match(sql, /replace\(format\('%5s', nextval\('public\.inquiry_seq'\)::text\), ' ', '0'\)/i);
   }
+  const inquiriesServices = await readFile(new URL('../supabase/inquiries-services.sql', import.meta.url), 'utf8');
+  for (const sql of [schema, inquiriesServices]) {
+    assert.match(sql, /create or replace function public\.create_customer_inquiry_service[\s\S]*?security definer[\s\S]*?auth\.uid\(\)/i);
+    assert.match(sql, /create policy "own inquiries services read"\s+on public\.inquiries_services[\s\S]*?my_customer_id\(\)/i);
+    assert.match(sql, /revoke insert, update, delete on table public\.inquiries_services from .*authenticated/i);
+  }
 });

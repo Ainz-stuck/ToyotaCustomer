@@ -245,6 +245,24 @@ create table public.inquiry_messages (
   created_at timestamptz not null default now()
 );
 
+-- ---------- inquiries & services (shared queue with admin dashboard) ----------
+create table public.inquiries_services (
+  id            uuid primary key default gen_random_uuid(),
+  customer_id   uuid references public.customers(id) on delete set null,
+  customer_name text not null,
+  vehicle_name  text not null,
+  category      text not null check (category in ('Car inquiry', 'Service & repair')),
+  details       text not null,
+  email         text,
+  phone         text,
+  service_date  date,
+  status        text not null default 'New',
+  created_at    timestamptz not null default now()
+);
+create index inquiries_services_created_at_idx on public.inquiries_services (created_at desc);
+create index inquiries_services_status_created_idx on public.inquiries_services (status, created_at desc);
+create index inquiries_services_customer_created_idx on public.inquiries_services (customer_id, created_at desc);
+
 -- ---------- customer extras ----------
 create table public.saved_vehicles (
   customer_id uuid not null references public.customers(id) on delete cascade,
@@ -382,6 +400,7 @@ alter table public.sales            enable row level security;
 alter table public.test_drives      enable row level security;
 alter table public.inquiries        enable row level security;
 alter table public.inquiry_messages enable row level security;
+alter table public.inquiries_services enable row level security;
 alter table public.saved_vehicles   enable row level security;
 alter table public.notifications    enable row level security;
 alter table public.activity_log     enable row level security;
@@ -393,7 +412,7 @@ create policy "public can view published vehicles" on public.vehicles for select
 do $$
 declare t text;
 begin
-  foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries','inquiry_messages','notifications'] loop
+  foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries','inquiry_messages','inquiries_services','notifications'] loop
     execute format('create policy "staff full access" on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;
 end $$;
@@ -452,6 +471,64 @@ begin
 end
 $$;
 
+create or replace function public.create_customer_inquiry_service(
+  p_vehicle_name text,
+  p_category text,
+  p_details text,
+  p_service_date date default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_customer record;
+  v_customer_name text;
+  v_id uuid;
+begin
+  if v_uid is null then raise exception 'Authentication required'; end if;
+
+  select id, first_name, last_name, email, phone
+    into v_customer
+    from public.customers
+   where user_id = v_uid
+   limit 1;
+  if v_customer.id is null then raise exception 'Customer profile not found'; end if;
+
+  if p_category is null or p_category not in ('Car inquiry', 'Service & repair') then
+    raise exception 'Category must be Car inquiry or Service & repair';
+  end if;
+  if p_vehicle_name is null or char_length(btrim(p_vehicle_name)) not between 1 and 120 then
+    raise exception 'Vehicle must be between 1 and 120 characters';
+  end if;
+  if p_details is null or char_length(btrim(p_details)) not between 1 and 4000 then
+    raise exception 'Details must be between 1 and 4000 characters';
+  end if;
+
+  v_customer_name := coalesce(
+    nullif(btrim(concat_ws(' ', v_customer.first_name, v_customer.last_name)), ''),
+    nullif(btrim(v_customer.email), ''),
+    'Customer'
+  );
+
+  insert into public.inquiries_services (
+    customer_id, customer_name, vehicle_name, category, details, email, phone, service_date, status
+  )
+  values (
+    v_customer.id, v_customer_name, btrim(p_vehicle_name), p_category, btrim(p_details),
+    nullif(btrim(v_customer.email), ''), nullif(btrim(v_customer.phone), ''), p_service_date, 'New'
+  )
+  returning id into v_id;
+
+  return v_id;
+end
+$$;
+
+create policy "own inquiries services read" on public.inquiries_services for select to authenticated
+  using (customer_id = public.my_customer_id());
+
 -- saved vehicles + notifications: own only
 create policy "own saved" on public.saved_vehicles for all to authenticated
   using (customer_id = public.my_customer_id()) with check (customer_id = public.my_customer_id());
@@ -478,6 +555,9 @@ revoke all on function public.consume_test_drive_rate_limit(text, text) from pub
 grant execute on function public.consume_test_drive_rate_limit(text, text) to service_role;
 revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon;
 grant execute on function public.create_customer_inquiry(uuid, text, text) to authenticated;
+revoke insert, update, delete on table public.inquiries_services from anon, authenticated;
+revoke all on function public.create_customer_inquiry_service(text, text, text, date) from public, anon;
+grant execute on function public.create_customer_inquiry_service(text, text, text, date) to authenticated;
 revoke all on function public.is_staff() from public, anon, authenticated;
 revoke all on function public.is_admin() from public, anon, authenticated;
 revoke all on function public.my_customer_id() from public, anon, authenticated;
@@ -494,7 +574,7 @@ revoke all on function public.on_staff_reply() from public, anon, authenticated;
 -- Realtime + vehicle photo storage
 -- =====================================================================
 alter publication supabase_realtime add table public.test_drives, public.inquiries,
-  public.inquiry_messages, public.notifications;
+  public.inquiry_messages, public.inquiries_services, public.notifications;
 
 insert into storage.buckets (id, name, public) values ('vehicle-images', 'vehicle-images', true)
   on conflict (id) do nothing;
