@@ -1,6 +1,6 @@
 begin;
 
-select plan(41);
+select plan(45);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -50,6 +50,15 @@ select ok(
   'inquiries has row-level security enabled'
 );
 select ok(
+  (select relrowsecurity from pg_class where oid = 'public.inquiries_services'::regclass),
+  'inquiries_services has row-level security enabled'
+);
+select ok(
+  not has_table_privilege('anon', 'public.inquiries_services', 'SELECT,INSERT,UPDATE,DELETE')
+  and not has_table_privilege('authenticated', 'public.inquiries_services', 'INSERT,UPDATE,DELETE'),
+  'anonymous and customer roles cannot directly write inquiries_services'
+);
+select ok(
   (select relrowsecurity from pg_class where oid = 'public.test_drives'::regclass),
   'test drives have row-level security enabled'
 );
@@ -84,6 +93,19 @@ select ok(
 select ok(
   has_function_privilege('authenticated', 'public.create_customer_inquiry(uuid,text,text)', 'EXECUTE'),
   'authenticated users can call the inquiry RPC'
+);
+select ok(
+  not has_function_privilege('anon', 'public.create_customer_inquiry_service(text,text,text,date)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.create_customer_inquiry_service(text,text,text,date)', 'EXECUTE'),
+  'only authenticated users can call create_customer_inquiry_service'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'inquiries_services'
+      and cmd = 'SELECT' and policyname = 'own inquiries services read'
+  ),
+  'customers have a scoped read policy on inquiries_services'
 );
 select ok(
   not has_function_privilege('anon', 'public.is_staff()', 'EXECUTE')
