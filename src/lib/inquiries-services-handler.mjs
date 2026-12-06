@@ -105,12 +105,14 @@ export async function handleInquiriesServicesPost(request, deps) {
   }
 
   // Fallback for live DBs that have not executed supabase/inquiries-services.sql yet.
+  // Use GET (?select=id&limit=1) instead of HEAD so PostgREST keeps error codes like 42703 in the JSON body.
   const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
   let { count: recentCount, error: countError } = await service
     .from('inquiries_services')
-    .select('id', { count: 'exact', head: true })
+    .select('id', { count: 'exact' })
     .eq('customer_id', customer.id)
-    .gte('created_at', windowStart);
+    .gte('created_at', windowStart)
+    .limit(1);
 
   if (countError?.code === '42703') {
     const verifiedEmail = user.email_confirmed_at ? (email ?? '') : '';
@@ -119,9 +121,10 @@ export async function handleInquiriesServicesPost(request, deps) {
     }
     ({ count: recentCount, error: countError } = await service
       .from('inquiries_services')
-      .select('id', { count: 'exact', head: true })
+      .select('id', { count: 'exact' })
       .gte('created_at', windowStart)
-      .ilike('email', escapeIlikeLiteral(verifiedEmail)));
+      .ilike('email', escapeIlikeLiteral(verifiedEmail))
+      .limit(1));
   }
 
   if (countError) {

@@ -50,18 +50,21 @@ function makeClient({
     from: (table) => {
       let hasCustomerIdFilter = false;
       let isCountQuery = false;
+      let usedHead = false;
       const runQuery = () => {
         if (missingCustomerIdColumn && hasCustomerIdFilter) {
-          return { data: null, count: null, error: { code: '42703' } };
+          // HTTP HEAD responses have no body, so PostgREST clients lose error.code.
+          return { data: null, count: null, error: { code: usedHead ? undefined : '42703' } };
         }
         if (isCountQuery) {
-          return { data: null, count: recentCount, error: null };
+          return { data: [], count: recentCount, error: null };
         }
         return { data: rows, count: null, error: null };
       };
       const chain = {
         select: (_columns, opts) => {
-          isCountQuery = Boolean(opts?.head);
+          isCountQuery = opts?.count === 'exact';
+          usedHead = Boolean(opts?.head);
           return chain;
         },
         eq: (column) => {
@@ -69,6 +72,7 @@ function makeClient({
           return chain;
         },
         gte: () => chain,
+        limit: () => chain,
         ilike: (_column, pattern) => {
           ilikePatterns.push(pattern);
           return chain;
