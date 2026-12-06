@@ -1,5 +1,5 @@
 import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { authenticateCustomer } from './supabase-config.mjs';
+import { authenticateCustomer, isMissingColumnError } from './supabase-config.mjs';
 import { readBoundedJson } from './test-drive-validation.mjs';
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
@@ -36,7 +36,7 @@ export async function handleInquiriesServicesGet(request, deps) {
     .eq('customer_id', customer.id)
     .order('created_at', { ascending: false });
 
-  if (error?.code === '42703') {
+  if (isMissingColumnError(error)) {
     const verifiedEmail = user.email_confirmed_at ? (customer.email || user.email || '').trim() : '';
     if (!verifiedEmail) return result({ items: [] }, 200);
     ({ data, error } = await service
@@ -114,7 +114,7 @@ export async function handleInquiriesServicesPost(request, deps) {
     .gte('created_at', windowStart)
     .limit(1);
 
-  if (countError?.code === '42703') {
+  if (isMissingColumnError(countError)) {
     const verifiedEmail = user.email_confirmed_at ? (email ?? '') : '';
     if (!verifiedEmail) {
       return result('Verify your email before submitting inquiries and service requests.', 403);
@@ -151,7 +151,7 @@ export async function handleInquiriesServicesPost(request, deps) {
     ...baseRow,
   });
 
-  if (insertError?.code === '42703') {
+  if (isMissingColumnError(insertError)) {
     ({ error: insertError } = await service.from('inquiries_services').insert(baseRow));
   }
 

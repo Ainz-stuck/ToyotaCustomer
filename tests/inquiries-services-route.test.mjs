@@ -82,7 +82,7 @@ function makeClient({
         then: (resolve) => resolve(runQuery()),
         insert: async (payload) => {
           if (missingCustomerIdColumn && 'customer_id' in payload) {
-            return { error: { code: '42703' } };
+            return { error: { code: 'PGRST204' } };
           }
           inserted.push(payload);
           return { error: null };

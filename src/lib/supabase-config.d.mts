@@ -2,6 +2,7 @@ export function getSupabaseConfig(
   url: string | undefined,
   key: string | undefined,
 ): { url: string; key: string } | null;
+export function isMissingColumnError(error: { code?: string } | null | undefined): boolean;
 export function authenticateCustomer(
   request: Request,
   deps: { env: Record<string, string | undefined>; createClient: (...args: unknown[]) => unknown },

@@ -1,4 +1,4 @@
-import { authenticateCustomer } from './supabase-config.mjs';
+import { authenticateCustomer, isMissingColumnError } from './supabase-config.mjs';
 import {
   parseTestDriveSubmission,
   readBoundedJson,
@@ -64,7 +64,7 @@ export async function handleTestDrivePost(request, { env, allowedSlots, createCl
       .maybeSingle();
 
   let { data: vehicle, error: vehicleError } = await fetchVehicle('id, model, year, variant_details');
-  if (vehicleError?.code === '42703') {
+  if (isMissingColumnError(vehicleError)) {
     ({ data: vehicle, error: vehicleError } = await fetchVehicle('id, model, year'));
   }
   if (vehicleError) {

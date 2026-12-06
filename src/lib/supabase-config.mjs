@@ -7,6 +7,10 @@ export function getSupabaseConfig(url, key) {
   return url && key ? { url, key } : null;
 }
 
+export function isMissingColumnError(error) {
+  return error?.code === '42703' || error?.code === 'PGRST204';
+}
+
 export async function authenticateCustomer(
   request,
   { env, createClient },
