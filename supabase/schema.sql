@@ -28,13 +28,13 @@ create unique index staff_email_lower_key on public.staff (lower(email));
 
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.staff where user_id = auth.uid() and status = 'Active');
+  select exists (select 1 from public.staff where user_id = (select auth.uid()) and status = 'Active');
 $$;
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.staff
-                 where user_id = auth.uid() and status = 'Active' and access_level = 'admin');
+                 where user_id = (select auth.uid()) and status = 'Active' and access_level = 'admin');
 $$;
 
 -- ---------- customers ----------
@@ -61,7 +61,7 @@ create unique index customers_email_key on public.customers (lower(email)) where
 
 create or replace function public.my_customer_id() returns uuid
 language sql stable security definer set search_path = '' as $$
-  select id from public.customers where user_id = auth.uid();
+  select id from public.customers where user_id = (select auth.uid());
 $$;
 
 -- customers may edit their own contact details, never their status/source/email/link
@@ -104,6 +104,9 @@ create table public.vehicles (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+create index vehicles_public_lineup_idx
+  on public.vehicles (model, year, price asc nulls last, id asc)
+  where published and status in ('Available','Reserved');
 
 create table public.units (                      -- admin "Inventory" page (stock per model)
   id         uuid primary key default gen_random_uuid(),
@@ -150,6 +153,8 @@ create table public.sales (
   amount        numeric(12,2) not null default 0,
   created_at    timestamptz not null default now()
 );
+create index sales_customer_id_idx on public.sales (customer_id);
+create index sales_vehicle_id_idx  on public.sales (vehicle_id);
 
 -- ---------- test drives ----------
 create table public.test_drives (
@@ -170,6 +175,8 @@ create table public.test_drives (
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
 );
+create index test_drives_customer_created_idx on public.test_drives (customer_id, created_at desc);
+create index test_drives_vehicle_id_idx       on public.test_drives (vehicle_id);
 
 -- ---------- private test-drive rate limits ----------
 create table public.test_drive_rate_limits (
@@ -179,6 +186,7 @@ create table public.test_drive_rate_limits (
   request_count   integer not null check (request_count > 0),
   primary key (identifier_type, identifier_hash, window_start)
 );
+create index test_drive_rate_limits_window_start_idx on public.test_drive_rate_limits (window_start);
 alter table public.test_drive_rate_limits enable row level security;
 
 create or replace function public.consume_test_drive_rate_limit(p_email_hash text, p_ip_hash text)
@@ -236,6 +244,8 @@ create table public.inquiries (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+create index inquiries_customer_created_idx on public.inquiries (customer_id, created_at desc);
+create index inquiries_vehicle_id_idx       on public.inquiries (vehicle_id);
 create table public.inquiry_messages (
   id         uuid primary key default gen_random_uuid(),
   inquiry_id uuid not null references public.inquiries(id) on delete cascade,
@@ -244,6 +254,7 @@ create table public.inquiry_messages (
   body       text not null check (length(body) between 1 and 4000),
   created_at timestamptz not null default now()
 );
+create index inquiry_messages_inquiry_created_idx on public.inquiry_messages (inquiry_id, created_at asc);
 
 -- ---------- inquiries & services (shared queue with admin dashboard) ----------
 create table public.inquiries_services (
@@ -270,6 +281,7 @@ create table public.saved_vehicles (
   created_at  timestamptz not null default now(),
   primary key (customer_id, vehicle_id)
 );
+create index saved_vehicles_vehicle_id_idx on public.saved_vehicles (vehicle_id);
 create table public.notifications (
   id          uuid primary key default gen_random_uuid(),
   customer_id uuid not null references public.customers(id) on delete cascade,
@@ -278,6 +290,7 @@ create table public.notifications (
   read        boolean not null default false,
   created_at  timestamptz not null default now()
 );
+create index notifications_customer_created_idx on public.notifications (customer_id, created_at desc);
 
 -- ---------- activity log (written by triggers, never by the browser) ----------
 create table public.activity_log (
@@ -413,33 +426,35 @@ do $$
 declare t text;
 begin
   foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries','inquiry_messages','inquiries_services','notifications'] loop
-    execute format('create policy "staff full access" on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
+    execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
   end loop;
 end $$;
 
--- staff table: all staff can read; only admins can change
-create policy "staff read"   on public.staff for select to authenticated using (public.is_staff());
-create policy "admin manage" on public.staff for all    to authenticated using (public.is_admin()) with check (public.is_admin());
+-- staff table: all staff can read; only admins can write (split writes to avoid duplicate permissive SELECT policies)
+create policy "staff read"         on public.staff for select to authenticated using ((select public.is_staff()));
+create policy "admin insert staff" on public.staff for insert to authenticated with check ((select public.is_admin()));
+create policy "admin update staff" on public.staff for update to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy "admin delete staff" on public.staff for delete to authenticated using ((select public.is_admin()));
 
 -- activity log: staff read only (rows come from triggers)
-create policy "staff read log" on public.activity_log for select to authenticated using (public.is_staff());
+create policy "staff read log" on public.activity_log for select to authenticated using ((select public.is_staff()));
 
 -- customers: own profile
-create policy "own profile read"   on public.customers for select to authenticated using (user_id = auth.uid());
+create policy "own profile read"   on public.customers for select to authenticated using (user_id = (select auth.uid()));
 create policy "own profile update" on public.customers for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Test-drive requests are written only by the server after CAPTCHA verification.
 create policy "own test drives" on public.test_drives for select to authenticated
-  using (customer_id = public.my_customer_id());
+  using (customer_id = (select public.my_customer_id()));
 
 -- inquiries + messages: own only
-create policy "own inquiries read"   on public.inquiries for select to authenticated using (customer_id = public.my_customer_id());
+create policy "own inquiries read"   on public.inquiries for select to authenticated using (customer_id = (select public.my_customer_id()));
 create policy "own messages read" on public.inquiry_messages for select to authenticated
-  using (exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
+  using (exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())));
 create policy "own messages send" on public.inquiry_messages for insert to authenticated
   with check (sender = 'customer' and sender_id = (select auth.uid())
-              and exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = public.my_customer_id()));
+              and exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())));
 
 create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
 returns uuid
@@ -527,14 +542,14 @@ end
 $$;
 
 create policy "own inquiries services read" on public.inquiries_services for select to authenticated
-  using (customer_id = public.my_customer_id());
+  using (customer_id = (select public.my_customer_id()));
 
 -- saved vehicles + notifications: own only
 create policy "own saved" on public.saved_vehicles for all to authenticated
-  using (customer_id = public.my_customer_id()) with check (customer_id = public.my_customer_id());
-create policy "own notifications read"   on public.notifications for select to authenticated using (customer_id = public.my_customer_id());
+  using (customer_id = (select public.my_customer_id())) with check (customer_id = (select public.my_customer_id()));
+create policy "own notifications read"   on public.notifications for select to authenticated using (customer_id = (select public.my_customer_id()));
 create policy "own notifications update" on public.notifications for update to authenticated
-  using (customer_id = public.my_customer_id()) with check (customer_id = public.my_customer_id());
+  using (customer_id = (select public.my_customer_id())) with check (customer_id = (select public.my_customer_id()));
 
 -- =====================================================================
 -- Grants (RLS above does the real filtering)
@@ -579,8 +594,8 @@ alter publication supabase_realtime add table public.test_drives, public.inquiri
 insert into storage.buckets (id, name, public) values ('vehicle-images', 'vehicle-images', true)
   on conflict (id) do nothing;
 create policy "staff manage vehicle images" on storage.objects for all to authenticated
-  using (bucket_id = 'vehicle-images' and public.is_staff())
-  with check (bucket_id = 'vehicle-images' and public.is_staff());
+  using (bucket_id = 'vehicle-images' and (select public.is_staff()))
+  with check (bucket_id = 'vehicle-images' and (select public.is_staff()));
 
 -- =====================================================================
 -- Seed: the 6 vehicles in the customer Figma (set real prices/stock numbers in the admin)

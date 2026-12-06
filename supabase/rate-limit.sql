@@ -9,6 +9,8 @@ create table if not exists public.test_drive_rate_limits (
   request_count   integer not null check (request_count > 0),
   primary key (identifier_type, identifier_hash, window_start)
 );
+create index if not exists test_drive_rate_limits_window_start_idx
+  on public.test_drive_rate_limits (window_start);
 alter table public.test_drive_rate_limits enable row level security;
 revoke all on table public.test_drive_rate_limits from public, anon, authenticated;
 grant all on table public.test_drive_rate_limits to service_role;

@@ -36,6 +36,10 @@ alter table public.vehicles validate constraint vehicles_catalog_source_check;
 alter table public.vehicles validate constraint vehicles_spec_source_check;
 alter table public.vehicles validate constraint vehicles_variant_details_array;
 
+create index if not exists vehicles_public_lineup_idx
+  on public.vehicles (model, year, price asc nulls last, id asc)
+  where published and status in ('Available','Reserved');
+
 create or replace view public.public_vehicles with (security_invoker = true) as
   select distinct on (v.model, v.year)
          v.id, v.model, v.trim_level, v.year, v.category, v.seats, v.summary, v.image_url,

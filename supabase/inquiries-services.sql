@@ -55,8 +55,8 @@ begin
       on public.inquiries_services
       for all
       to authenticated
-      using (public.is_staff())
-      with check (public.is_staff());
+      using ((select public.is_staff()))
+      with check ((select public.is_staff()));
   end if;
 
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
@@ -76,7 +76,7 @@ create policy "own inquiries services read"
   on public.inquiries_services
   for select
   to authenticated
-  using (customer_id = public.my_customer_id());
+  using (customer_id = (select public.my_customer_id()));
 
 create or replace function public.create_customer_inquiry_service(
   p_vehicle_name text,

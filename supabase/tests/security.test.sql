@@ -1,6 +1,6 @@
 begin;
 
-select plan(45);
+select plan(47);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -147,6 +147,39 @@ select ok(
       and indexdef ilike '%lower(email)%'
   ),
   'staff emails are unique without case sensitivity'
+);
+select ok(
+  (
+    select count(*) = 11
+    from pg_indexes
+    where schemaname = 'public'
+      and indexname = any(array[
+        'vehicles_public_lineup_idx',
+        'sales_customer_id_idx',
+        'sales_vehicle_id_idx',
+        'test_drives_customer_created_idx',
+        'test_drives_vehicle_id_idx',
+        'test_drive_rate_limits_window_start_idx',
+        'inquiries_customer_created_idx',
+        'inquiries_vehicle_id_idx',
+        'inquiry_messages_inquiry_created_idx',
+        'saved_vehicles_vehicle_id_idx',
+        'notifications_customer_created_idx'
+      ])
+  ),
+  'foreign keys, RLS filters, public lineup, and rate-limit cleanup columns are indexed'
+);
+select ok(
+  pg_get_functiondef('public.is_staff()'::regprocedure) ilike '%(select auth.uid())%'
+  and pg_get_functiondef('public.is_admin()'::regprocedure) ilike '%(select auth.uid())%'
+  and pg_get_functiondef('public.my_customer_id()'::regprocedure) ilike '%(select auth.uid())%'
+  and exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'inquiries_services'
+      and policyname = 'own inquiries services read'
+      and qual ~* '\(\s*select\s+(public\.)?my_customer_id\(\)'
+  ),
+  'RLS helpers and policies wrap auth/helper calls in scalar subselects'
 );
 
 select throws_like(
