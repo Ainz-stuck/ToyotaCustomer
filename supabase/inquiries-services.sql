@@ -20,6 +20,14 @@ create table if not exists public.inquiries_services (
 alter table public.inquiries_services
   add column if not exists customer_id uuid references public.customers(id) on delete set null;
 
+update public.inquiries_services i
+   set customer_id = c.id
+  from public.customers c
+ where i.customer_id is null
+   and i.email is not null
+   and c.email is not null
+   and lower(btrim(i.email)) = lower(btrim(c.email));
+
 create index if not exists inquiries_services_created_at_idx
   on public.inquiries_services (created_at desc);
 

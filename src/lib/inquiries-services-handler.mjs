@@ -1,10 +1,17 @@
 import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
 import { parseBearerToken, readBoundedJson } from './test-drive-validation.mjs';
 
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RATE_LIMIT_MAX_SUBMISSIONS = 5;
+
 function result(errorOrBody, status) {
   return typeof errorOrBody === 'string'
     ? { status, body: { error: errorOrBody } }
     : { status, body: errorOrBody };
+}
+
+function escapeIlikeLiteral(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 async function authenticateCustomer(request, { env, createClient }) {
@@ -67,7 +74,7 @@ export async function handleInquiriesServicesGet(request, deps) {
     ({ data, error } = await service
       .from('inquiries_services')
       .select(selectColumns)
-      .ilike('email', verifiedEmail)
+      .ilike('email', escapeIlikeLiteral(verifiedEmail))
       .order('created_at', { ascending: false }));
   }
 
@@ -105,6 +112,31 @@ export async function handleInquiriesServicesPost(request, deps) {
     [customer.first_name, customer.last_name].filter(Boolean).join(' ').trim() ||
     email ||
     'Customer';
+
+  const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
+  let { count: recentCount, error: countError } = await service
+    .from('inquiries_services')
+    .select('id', { count: 'exact', head: true })
+    .eq('customer_id', customer.id)
+    .gte('created_at', windowStart);
+
+  if (countError?.code === '42703') {
+    const query = service
+      .from('inquiries_services')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', windowStart);
+    ({ count: recentCount, error: countError } = email
+      ? await query.ilike('email', escapeIlikeLiteral(email))
+      : await query.eq('customer_name', customerName));
+  }
+
+  if (countError) {
+    console.error('Inquiries & services rate-limit check failed:', countError.code);
+    return result('Inquiries and services are temporarily unavailable.', 503);
+  }
+  if ((recentCount ?? 0) >= RATE_LIMIT_MAX_SUBMISSIONS) {
+    return result('Too many requests sent recently. Please wait a few minutes and try again.', 429);
+  }
 
   const baseRow = {
     customer_name: customerName,

@@ -15,6 +15,8 @@ function makeClient({
   user = { id: 'user-1', email: 'aiko@example.com', email_confirmed_at: '2026-12-01T00:00:00Z' },
   customer = { id: 'cust-1', first_name: 'Aiko', last_name: 'Sato', email: 'aiko@example.com', phone: '+63 900' },
   missingCustomerIdColumn = false,
+  recentCount = 0,
+  ilikePatterns = [],
   rows = [],
   inserted = [],
 } = {}) {
@@ -27,20 +29,33 @@ function makeClient({
     },
     from: (table) => {
       let hasCustomerIdFilter = false;
+      let isCountQuery = false;
+      const runQuery = () => {
+        if (missingCustomerIdColumn && hasCustomerIdFilter) {
+          return { data: null, count: null, error: { code: '42703' } };
+        }
+        if (isCountQuery) {
+          return { data: null, count: recentCount, error: null };
+        }
+        return { data: rows, count: null, error: null };
+      };
       const chain = {
-        select: () => chain,
+        select: (_columns, opts) => {
+          isCountQuery = Boolean(opts?.head);
+          return chain;
+        },
         eq: (column) => {
           if (table === 'inquiries_services' && column === 'customer_id') hasCustomerIdFilter = true;
           return chain;
         },
-        ilike: () => chain,
-        order: async () => {
-          if (missingCustomerIdColumn && hasCustomerIdFilter) {
-            return { data: null, error: { code: '42703' } };
-          }
-          return { data: rows, error: null };
+        gte: () => chain,
+        ilike: (_column, pattern) => {
+          ilikePatterns.push(pattern);
+          return chain;
         },
+        order: async () => runQuery(),
         maybeSingle: async () => ({ data: customer, error: null }),
+        then: (resolve) => resolve(runQuery()),
         insert: async (payload) => {
           if (missingCustomerIdColumn && 'customer_id' in payload) {
             return { error: { code: '42703' } };
@@ -138,4 +153,39 @@ test('falls back cleanly on GET and POST when customer_id column is missing (427
   );
   assert.equal(getRes.status, 200);
   assert.deepEqual(getRes.body.items, [sampleRow]);
+});
+
+test('escapes SQL wildcards in 42703 email lookup and rate-limits excessive POSTs', async () => {
+  const ilikePatterns = [];
+  const getRes = await handleInquiriesServicesGet(
+    new Request('https://shop.example/api/inquiries-services', {
+      headers: { authorization: 'Bearer tok' },
+    }),
+    {
+      env: validEnv,
+      createClient: makeClient({
+        user: { id: 'u-wild', email: 'a_b%c@example.com', email_confirmed_at: '2026-12-01T00:00:00Z' },
+        customer: { id: 'c-wild', first_name: 'Ana', last_name: 'Rey', email: 'a_b%c@example.com', phone: '' },
+        missingCustomerIdColumn: true,
+        ilikePatterns,
+        rows: [],
+      }),
+    },
+  );
+  assert.equal(getRes.status, 200);
+  assert.deepEqual(ilikePatterns, ['a\\_b\\%c@example.com']);
+
+  const rateLimited = await handleInquiriesServicesPost(
+    new Request('https://shop.example/api/inquiries-services', {
+      method: 'POST',
+      headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        vehicleName: 'Toyota Vios',
+        category: 'Car inquiry',
+        details: 'Availability check',
+      }),
+    }),
+    { env: validEnv, createClient: makeClient({ recentCount: 5 }) },
+  );
+  assert.equal(rateLimited.status, 429);
 });
