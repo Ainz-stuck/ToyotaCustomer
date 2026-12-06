@@ -5,7 +5,7 @@ import { Bezel } from './PortalShared';
 
 export function HelpPage() {
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(0);
+  const [openQuestion, setOpenQuestion] = useState<string | null>('How do I create a customer account?');
   const faqs = [
     [
       'How do I create a customer account?',
@@ -67,19 +67,22 @@ export function HelpPage() {
       <section className="faq-section">
         <h2>Frequently asked questions</h2>
         <Bezel coreClassName="faq-list-core">
-          {faqs.map(([question, answer], index) => (
-            <article key={question} className="faq-item">
-              <button
-                type="button"
-                aria-expanded={open === index}
-                onClick={() => setOpen(open === index ? -1 : index)}
-              >
-                <span>{question}</span>
-                {open === index ? <IconMinus /> : <IconPlus />}
-              </button>
-              {open === index && <p>{answer}</p>}
-            </article>
-          ))}
+          {faqs.map(([question, answer]) => {
+            const isOpen = openQuestion === question;
+            return (
+              <article key={question} className="faq-item">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenQuestion(isOpen ? null : question)}
+                >
+                  <span>{question}</span>
+                  {isOpen ? <IconMinus /> : <IconPlus />}
+                </button>
+                {isOpen && <p>{answer}</p>}
+              </article>
+            );
+          })}
         </Bezel>
       </section>
     </div>

@@ -135,8 +135,13 @@ create policy "own notifications update" on public.notifications for update to a
 do $$
 declare t text;
 begin
+  foreach t in array array['inquiries','inquiry_messages','notifications'] loop
+    execute format('drop policy if exists "staff full access" on public.%I', t);
+    execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
+  end loop;
+
   if to_regprocedure('private.is_active_staff()') is null then
-    foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries','inquiry_messages','notifications'] loop
+    foreach t in array array['customers','vehicles','units','sales','test_drives'] loop
       execute format('drop policy if exists "staff full access" on public.%I', t);
       execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
     end loop;
@@ -155,6 +160,11 @@ begin
     create policy "staff read log" on public.activity_log for select to authenticated using ((select public.is_staff()));
   end if;
 end $$;
+
+drop policy if exists "staff manage vehicle images" on storage.objects;
+create policy "staff manage vehicle images" on storage.objects for all to authenticated
+  using (bucket_id = 'vehicle-images' and (select public.is_staff()))
+  with check (bucket_id = 'vehicle-images' and (select public.is_staff()));
 
 create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
 returns uuid
@@ -186,8 +196,7 @@ begin
 end
 $$;
 
-revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon;
-grant execute on function public.create_customer_inquiry(uuid, text, text) to authenticated;
+revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon, authenticated;
 
 alter function public.set_updated_at() set search_path = '';
 alter function public.protect_customer_columns() set search_path = '';

@@ -7,7 +7,7 @@ import {
 
 test('uses only a valid Vercel client IP header', () => {
   assert.equal(getTrustedVercelClientIp(new Headers({ 'x-vercel-forwarded-for': '203.0.113.8' })), '203.0.113.8');
-  assert.equal(getTrustedVercelClientIp(new Headers({ 'x-forwarded-for': '203.0.113.8, 10.0.0.1' })), '203.0.113.8');
+  assert.equal(getTrustedVercelClientIp(new Headers({ 'x-forwarded-for': '203.0.113.8, 10.0.0.1' })), null);
   assert.equal(getTrustedVercelClientIp(new Headers({ 'x-vercel-forwarded-for': 'spoofed' })), null);
   assert.equal(getTrustedVercelClientIp(new Headers({ 'x-forwarded-for': 'spoofed' })), null);
 });

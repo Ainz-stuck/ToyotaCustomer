@@ -1,5 +1,5 @@
+import { authenticateCustomer } from './supabase-config.mjs';
 import {
-  parseBearerToken,
   parseTestDriveSubmission,
   readBoundedJson,
 } from './test-drive-validation.mjs';
@@ -15,10 +15,7 @@ function result(errorOrBody, status) {
 }
 
 export async function handleTestDrivePost(request, { env, allowedSlots, createClient }) {
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
     console.error('Test-drive endpoint is missing server configuration.');
     return result('Test-drive requests are not configured.', 503);
   }
@@ -42,30 +39,19 @@ export async function handleTestDrivePost(request, { env, allowedSlots, createCl
     return result('Test-drive requests are temporarily unavailable.', 503);
   }
 
-  const authorization = parseBearerToken(request.headers.get('authorization'));
-  if (authorization.invalid || !authorization.token) {
-    return result('Sign in to schedule a test drive.', 401);
-  }
-
-  const userClient = createClient(supabaseUrl, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
-  if (userError || !userData?.user) return result('Your session is invalid. Sign in again.', 401);
-
-  const service = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: customer, error: customerError } = await service
-    .from('customers')
-    .select('id')
-    .eq('user_id', userData.user.id)
-    .maybeSingle();
-  if (customerError) {
-    console.error('Test-drive customer lookup failed:', customerError.code);
-    return result('Could not link this request to your account.', 500);
-  }
-  if (!customer) return result('Your customer profile is not linked yet.', 409);
+  const auth = await authenticateCustomer(
+    request,
+    { env, createClient },
+    {
+      unconfiguredMessage: 'Test-drive requests are not configured.',
+      unauthMessage: 'Sign in to schedule a test drive.',
+      customerSelect: 'id',
+      lookupFailedMessage: 'Could not link this request to your account.',
+      logLabel: 'Test-drive',
+    },
+  );
+  if (auth.error) return auth.error;
+  const { service, customer, serviceRoleKey } = auth;
   const customerId = customer.id;
 
   const fetchVehicle = (columns) =>

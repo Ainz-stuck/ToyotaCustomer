@@ -1,5 +1,6 @@
 import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { parseBearerToken, readBoundedJson } from './test-drive-validation.mjs';
+import { authenticateCustomer } from './supabase-config.mjs';
+import { readBoundedJson } from './test-drive-validation.mjs';
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_SUBMISSIONS = 5;
@@ -14,50 +15,17 @@ function escapeIlikeLiteral(value) {
   return value.replace(/[\\%_]/g, '\\$&');
 }
 
-async function authenticateCustomer(request, { env, createClient }) {
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return { error: result('Inquiries and services are not configured on the server.', 503) };
-  }
-
-  const authorization = parseBearerToken(request.headers.get('authorization'));
-  if (authorization.invalid || !authorization.token) {
-    return { error: result('Sign in to view or submit inquiries and service requests.', 401) };
-  }
-
-  const userClient = createClient(supabaseUrl, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
-  if (userError || !userData?.user) {
-    return { error: result('Your session is invalid. Sign in again.', 401) };
-  }
-
-  const service = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: customer, error: customerError } = await service
-    .from('customers')
-    .select('id, first_name, last_name, email, phone')
-    .eq('user_id', userData.user.id)
-    .maybeSingle();
-
-  if (customerError) {
-    console.error('Inquiry customer lookup failed:', customerError.code);
-    return { error: result('Could not load your customer profile.', 500) };
-  }
-  if (!customer) {
-    return { error: result('Your customer profile is not linked yet.', 409) };
-  }
-
-  return { service, user: userData.user, customer };
-}
+const authOptions = {
+  unconfiguredMessage: 'Inquiries and services are not configured on the server.',
+  unauthMessage: 'Sign in to view or submit inquiries and service requests.',
+  customerSelect: 'id, first_name, last_name, email, phone',
+  lookupFailedMessage: 'Could not load your customer profile.',
+  logLabel: 'Inquiry',
+};
 
 /** Handle authenticated GET /api/inquiries-services reads for the customer queue. */
 export async function handleInquiriesServicesGet(request, deps) {
-  const auth = await authenticateCustomer(request, deps);
+  const auth = await authenticateCustomer(request, deps, authOptions);
   if (auth.error) return auth.error;
 
   const { service, user, customer } = auth;
@@ -87,7 +55,7 @@ export async function handleInquiriesServicesGet(request, deps) {
 
 /** Handle authenticated POST /api/inquiries-services writes shared with Admin Dashboard. */
 export async function handleInquiriesServicesPost(request, deps) {
-  const auth = await authenticateCustomer(request, deps);
+  const auth = await authenticateCustomer(request, deps, authOptions);
   if (auth.error) return auth.error;
 
   let body;
@@ -113,6 +81,30 @@ export async function handleInquiriesServicesPost(request, deps) {
     email ||
     'Customer';
 
+  const { data: allowed, error: rpcError } = await service.rpc('submit_inquiry_service', {
+    p_customer_id: customer.id,
+    p_customer_name: customerName,
+    p_vehicle_name: normalized.vehicleName,
+    p_category: normalized.category,
+    p_details: normalized.details,
+    p_email: email,
+    p_phone: phone,
+    p_service_date: normalized.serviceDate,
+  });
+
+  if (!rpcError) {
+    if (allowed !== true) {
+      return result('Too many requests sent recently. Please wait a few minutes and try again.', 429);
+    }
+    return result({ success: true }, 201);
+  }
+
+  if (rpcError.code !== '42883' && rpcError.code !== 'PGRST202') {
+    console.error('Inquiries & services RPC failed:', rpcError.code);
+    return result('Could not save your inquiry or service request. Please try again.', 500);
+  }
+
+  // Fallback for live DBs that have not executed supabase/inquiries-services.sql yet.
   const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
   let { count: recentCount, error: countError } = await service
     .from('inquiries_services')
@@ -121,13 +113,15 @@ export async function handleInquiriesServicesPost(request, deps) {
     .gte('created_at', windowStart);
 
   if (countError?.code === '42703') {
-    const query = service
+    const verifiedEmail = user.email_confirmed_at ? (email ?? '') : '';
+    if (!verifiedEmail) {
+      return result('Verify your email before submitting inquiries and service requests.', 403);
+    }
+    ({ count: recentCount, error: countError } = await service
       .from('inquiries_services')
       .select('id', { count: 'exact', head: true })
-      .gte('created_at', windowStart);
-    ({ count: recentCount, error: countError } = email
-      ? await query.ilike('email', escapeIlikeLiteral(email))
-      : await query.eq('customer_name', customerName));
+      .gte('created_at', windowStart)
+      .ilike('email', escapeIlikeLiteral(verifiedEmail)));
   }
 
   if (countError) {

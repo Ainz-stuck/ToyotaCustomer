@@ -91,13 +91,14 @@ select ok(
   'rate-limit function uses invoker privileges and a fixed search path'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.create_customer_inquiry(uuid,text,text)', 'EXECUTE'),
-  'authenticated users can call the inquiry RPC'
+  not has_function_privilege('authenticated', 'public.create_customer_inquiry(uuid,text,text)', 'EXECUTE'),
+  'authenticated users cannot call the unused legacy inquiry RPC directly'
 );
 select ok(
-  not has_function_privilege('anon', 'public.create_customer_inquiry_service(text,text,text,date)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.create_customer_inquiry_service(text,text,text,date)', 'EXECUTE'),
-  'only authenticated users can call create_customer_inquiry_service'
+  not has_function_privilege('anon', 'public.submit_inquiry_service(uuid,text,text,text,text,text,text,date)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.submit_inquiry_service(uuid,text,text,text,text,text,text,date)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.submit_inquiry_service(uuid,text,text,text,text,text,text,date)', 'EXECUTE'),
+  'only the service role can call submit_inquiry_service'
 );
 select ok(
   exists (

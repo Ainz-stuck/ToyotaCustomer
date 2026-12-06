@@ -1,6 +1,59 @@
+import { parseBearerToken } from './test-drive-validation.mjs';
+
 export function getSupabaseConfig(url, key) {
   if (Boolean(url) !== Boolean(key)) {
     throw new Error('Set both NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, or leave both empty for demo mode.');
   }
   return url && key ? { url, key } : null;
+}
+
+export async function authenticateCustomer(
+  request,
+  { env, createClient },
+  {
+    unconfiguredMessage = 'Service is not configured on the server.',
+    unauthMessage = 'Sign in to continue.',
+    customerSelect = 'id',
+    lookupFailedMessage = 'Could not load your customer profile.',
+    logLabel = 'Customer',
+  } = {},
+) {
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return { error: { status: 503, body: { error: unconfiguredMessage } } };
+  }
+
+  const authorization = parseBearerToken(request.headers.get('authorization'));
+  if (authorization.invalid || !authorization.token) {
+    return { error: { status: 401, body: { error: unauthMessage } } };
+  }
+
+  const userClient = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser(authorization.token);
+  if (userError || !userData?.user) {
+    return { error: { status: 401, body: { error: 'Your session is invalid. Sign in again.' } } };
+  }
+
+  const service = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: customer, error: customerError } = await service
+    .from('customers')
+    .select(customerSelect)
+    .eq('user_id', userData.user.id)
+    .maybeSingle();
+
+  if (customerError) {
+    console.error(`${logLabel} customer lookup failed:`, customerError.code);
+    return { error: { status: 500, body: { error: lookupFailedMessage } } };
+  }
+  if (!customer) {
+    return { error: { status: 409, body: { error: 'Your customer profile is not linked yet.' } } };
+  }
+
+  return { service, user: userData.user, customer, serviceRoleKey };
 }

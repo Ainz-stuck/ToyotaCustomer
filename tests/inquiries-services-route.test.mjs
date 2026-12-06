@@ -14,6 +14,8 @@ const validEnv = {
 function makeClient({
   user = { id: 'user-1', email: 'aiko@example.com', email_confirmed_at: '2026-12-01T00:00:00Z' },
   customer = { id: 'cust-1', first_name: 'Aiko', last_name: 'Sato', email: 'aiko@example.com', phone: '+63 900' },
+  missingRpc = false,
+  rpcAllowed = true,
   missingCustomerIdColumn = false,
   recentCount = 0,
   ilikePatterns = [],
@@ -26,6 +28,24 @@ function makeClient({
         user && key === 'anon-key'
           ? { data: { user }, error: null }
           : { data: { user: null }, error: new Error('invalid token') },
+    },
+    rpc: async (_fn, args) => {
+      if (missingRpc || missingCustomerIdColumn) {
+        return { data: null, error: { code: 'PGRST202' } };
+      }
+      if (!rpcAllowed) return { data: false, error: null };
+      inserted.push({
+        customer_id: args.p_customer_id,
+        customer_name: args.p_customer_name,
+        vehicle_name: args.p_vehicle_name,
+        category: args.p_category,
+        details: args.p_details,
+        email: args.p_email,
+        phone: args.p_phone,
+        service_date: args.p_service_date,
+        status: 'New',
+      });
+      return { data: true, error: null };
     },
     from: (table) => {
       let hasCustomerIdFilter = false;
@@ -175,7 +195,7 @@ test('escapes SQL wildcards in 42703 email lookup and rate-limits excessive POST
   assert.equal(getRes.status, 200);
   assert.deepEqual(ilikePatterns, ['a\\_b\\%c@example.com']);
 
-  const rateLimited = await handleInquiriesServicesPost(
+  const rpcRateLimited = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
       method: 'POST',
       headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
@@ -185,7 +205,42 @@ test('escapes SQL wildcards in 42703 email lookup and rate-limits excessive POST
         details: 'Availability check',
       }),
     }),
-    { env: validEnv, createClient: makeClient({ recentCount: 5 }) },
+    { env: validEnv, createClient: makeClient({ rpcAllowed: false }) },
   );
-  assert.equal(rateLimited.status, 429);
+  assert.equal(rpcRateLimited.status, 429);
+
+  const fallbackRateLimited = await handleInquiriesServicesPost(
+    new Request('https://shop.example/api/inquiries-services', {
+      method: 'POST',
+      headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        vehicleName: 'Toyota Vios',
+        category: 'Car inquiry',
+        details: 'Availability check',
+      }),
+    }),
+    { env: validEnv, createClient: makeClient({ missingRpc: true, recentCount: 5 }) },
+  );
+  assert.equal(fallbackRateLimited.status, 429);
+
+  const unverifiedFallback = await handleInquiriesServicesPost(
+    new Request('https://shop.example/api/inquiries-services', {
+      method: 'POST',
+      headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        vehicleName: 'Toyota Vios',
+        category: 'Car inquiry',
+        details: 'Availability check',
+      }),
+    }),
+    {
+      env: validEnv,
+      createClient: makeClient({
+        user: { id: 'u-unv', email: 'unverified@example.com', email_confirmed_at: null },
+        customer: { id: 'c-unv', first_name: '', last_name: '', email: '', phone: '' },
+        missingCustomerIdColumn: true,
+      }),
+    },
+  );
+  assert.equal(unverifiedFallback.status, 403);
 });

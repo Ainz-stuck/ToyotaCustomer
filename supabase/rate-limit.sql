@@ -35,8 +35,11 @@ begin
     raise exception 'Invalid test-drive rate-limit identifier' using errcode = '22023';
   end if;
 
-  delete from public.test_drive_rate_limits
-  where window_start < v_window_start - interval '1 day';
+  -- shortcut: probabilistic inline cleanup (5% of requests) avoids row-lock contention under bursts; move to cron at high write volume
+  if random() < 0.05 then
+    delete from public.test_drive_rate_limits
+    where window_start < v_window_start - interval '1 day';
+  end if;
 
   insert into public.test_drive_rate_limits as limits
     (identifier_type, identifier_hash, window_start, request_count)

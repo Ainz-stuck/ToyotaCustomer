@@ -3,10 +3,7 @@ import { isIP } from 'node:net';
 
 export function getTrustedVercelClientIp(headers) {
   const vercelIp = headers.get('x-vercel-forwarded-for')?.trim();
-  if (vercelIp && isIP(vercelIp)) return vercelIp;
-
-  const forwardedIp = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwardedIp && isIP(forwardedIp) ? forwardedIp : null;
+  return vercelIp && isIP(vercelIp) ? vercelIp : null;
 }
 
 export function createTestDriveRateLimitHashes(email, ip, secret) {

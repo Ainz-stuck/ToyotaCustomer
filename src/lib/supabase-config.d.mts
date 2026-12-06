@@ -2,3 +2,17 @@ export function getSupabaseConfig(
   url: string | undefined,
   key: string | undefined,
 ): { url: string; key: string } | null;
+export function authenticateCustomer(
+  request: Request,
+  deps: { env: Record<string, string | undefined>; createClient: (...args: unknown[]) => unknown },
+  options?: {
+    unconfiguredMessage?: string;
+    unauthMessage?: string;
+    customerSelect?: string;
+    lookupFailedMessage?: string;
+    logLabel?: string;
+  },
+): Promise<
+  | { error: { status: number; body: { error: string } } }
+  | { service: unknown; user: { id: string; email?: string; email_confirmed_at?: string }; customer: Record<string, unknown>; serviceRoleKey: string }
+>;

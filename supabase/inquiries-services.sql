@@ -78,54 +78,51 @@ create policy "own inquiries services read"
   to authenticated
   using (customer_id = (select public.my_customer_id()));
 
-create or replace function public.create_customer_inquiry_service(
+create or replace function public.submit_inquiry_service(
+  p_customer_id uuid,
+  p_customer_name text,
   p_vehicle_name text,
   p_category text,
   p_details text,
+  p_email text default null,
+  p_phone text default null,
   p_service_date date default null
 )
-returns uuid
+returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
-  v_uid uuid := (select auth.uid());
-  v_customer record;
-  v_customer_name text;
-  v_id uuid;
+  v_recent integer;
 begin
-  if v_uid is null then
-    raise exception 'Authentication required';
-  end if;
-
-  select id, first_name, last_name, email, phone
-    into v_customer
-    from public.customers
-   where user_id = v_uid
-   limit 1;
-
-  if v_customer.id is null then
-    raise exception 'Customer profile not found';
+  if p_customer_id is null then
+    raise exception 'Customer profile required' using errcode = '22023';
   end if;
 
   if p_category is null or p_category not in ('Car inquiry', 'Service & repair') then
-    raise exception 'Category must be Car inquiry or Service & repair';
+    raise exception 'Category must be Car inquiry or Service & repair' using errcode = '22023';
   end if;
 
   if p_vehicle_name is null or char_length(btrim(p_vehicle_name)) not between 1 and 120 then
-    raise exception 'Vehicle must be between 1 and 120 characters';
+    raise exception 'Vehicle must be between 1 and 120 characters' using errcode = '22023';
   end if;
 
   if p_details is null or char_length(btrim(p_details)) not between 1 and 4000 then
-    raise exception 'Details must be between 1 and 4000 characters';
+    raise exception 'Details must be between 1 and 4000 characters' using errcode = '22023';
   end if;
 
-  v_customer_name := coalesce(
-    nullif(btrim(concat_ws(' ', v_customer.first_name, v_customer.last_name)), ''),
-    nullif(btrim(v_customer.email), ''),
-    'Customer'
-  );
+  perform pg_advisory_xact_lock(hashtext('inq_srv:' || p_customer_id::text));
+
+  select count(*)::integer
+    into v_recent
+    from public.inquiries_services
+   where customer_id = p_customer_id
+     and created_at >= statement_timestamp() - interval '15 minutes';
+
+  if v_recent >= 5 then
+    return false;
+  end if;
 
   insert into public.inquiries_services (
     customer_id,
@@ -139,19 +136,18 @@ begin
     status
   )
   values (
-    v_customer.id,
-    v_customer_name,
+    p_customer_id,
+    coalesce(nullif(btrim(p_customer_name), ''), nullif(btrim(p_email), ''), 'Customer'),
     btrim(p_vehicle_name),
     p_category,
     btrim(p_details),
-    nullif(btrim(v_customer.email), ''),
-    nullif(btrim(v_customer.phone), ''),
+    nullif(btrim(p_email), ''),
+    nullif(btrim(p_phone), ''),
     p_service_date,
     'New'
-  )
-  returning id into v_id;
+  );
 
-  return v_id;
+  return true;
 end
 $$;
 
@@ -159,8 +155,9 @@ revoke all on table public.inquiries_services from anon;
 revoke insert, update, delete on table public.inquiries_services from authenticated;
 grant select on table public.inquiries_services to authenticated;
 
-revoke all on function public.create_customer_inquiry_service(text, text, text, date) from public, anon;
-grant execute on function public.create_customer_inquiry_service(text, text, text, date) to authenticated;
+drop function if exists public.create_customer_inquiry_service(text, text, text, date);
+revoke all on function public.submit_inquiry_service(uuid, text, text, text, text, text, text, date) from public, anon, authenticated;
+grant execute on function public.submit_inquiry_service(uuid, text, text, text, text, text, text, date) to service_role;
 
 notify pgrst, 'reload schema';
 

@@ -80,8 +80,13 @@ test('fresh and upgrade schemas remove the direct customer inquiry policy', asyn
   }
   const inquiriesServices = await readFile(new URL('../supabase/inquiries-services.sql', import.meta.url), 'utf8');
   for (const sql of [schema, inquiriesServices]) {
-    assert.match(sql, /create or replace function public\.create_customer_inquiry_service[\s\S]*?security definer[\s\S]*?auth\.uid\(\)/i);
+    assert.match(sql, /create or replace function public\.submit_inquiry_service[\s\S]*?security invoker[\s\S]*?pg_advisory_xact_lock/i);
+    assert.match(sql, /grant execute on function public\.submit_inquiry_service\([^)]+\) to service_role/i);
     assert.match(sql, /create policy "own inquiries services read"\s+on public\.inquiries_services[\s\S]*?my_customer_id\(\)/i);
     assert.match(sql, /revoke insert, update, delete on table public\.inquiries_services from .*authenticated/i);
   }
+  assert.doesNotMatch(schema, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
+  assert.doesNotMatch(hardening, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
+  assert.doesNotMatch(schema, /create_customer_inquiry_service/i);
+  assert.match(inquiriesServices, /drop function if exists public\.create_customer_inquiry_service/i);
 });

@@ -14,7 +14,6 @@ export type AuthView =
 
 type AuthFlowProps = {
   onAuthenticated: (email: string) => void;
-  portal?: 'customer' | 'staff';
   onBack?: () => void;
   initialView?: AuthView;
 };
@@ -89,7 +88,6 @@ function AuthArtwork({ view }: { view: AuthView }) {
 function SignInForm({
   onAuthenticated,
   onChangeView,
-  portal = 'customer',
 }: AuthFlowProps & { onChangeView: (view: AuthView) => void }) {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -121,15 +119,11 @@ function SignInForm({
   return (
     <>
       <div className="auth-heading">
-        <p className="eyebrow">{portal === 'staff' ? 'Secure staff access' : 'Customer account'}</p>
+        <p className="eyebrow">Customer account</p>
         <h2>
           Welcome <em className="serif-accent">back</em>
         </h2>
-        <span>
-          {portal === 'staff'
-            ? 'Sign in to the dealership management system.'
-            : 'Sign in to manage your Toyota customer account.'}
-        </span>
+        <span>Sign in to manage your Toyota customer account.</span>
       </div>
       <form className="auth-form" onSubmit={submit} noValidate>
         {error && (
@@ -173,15 +167,13 @@ function SignInForm({
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </CtaPill>
-        {portal === 'customer' && (
-          <button
-            type="button"
-            className="auth-create-link"
-            onClick={() => onChangeView('create-account')}
-          >
-            New to Toyota? Create an account
-          </button>
-        )}
+        <button
+          type="button"
+          className="auth-create-link"
+          onClick={() => onChangeView('create-account')}
+        >
+          New to Toyota? Create an account
+        </button>
         {!api.live && (
           <p className="auth-demo">
             Demo access: use any valid email and a password with 6 or more characters.
@@ -303,7 +295,13 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
   );
 }
 
-function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
+function ForgotPasswordForm({
+  onChangeView,
+  onSent,
+}: {
+  onChangeView: (view: AuthView) => void;
+  onSent: (email: string) => void;
+}) {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -311,16 +309,16 @@ function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =
   function submit(event: FormEvent) {
     event.preventDefault();
     if (submitting) return;
-    if (!email.includes('@')) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail.includes('@')) {
       setError('Enter the email connected to your account.');
       return;
     }
-    window.sessionStorage.setItem('toyota-recovery-email', email);
     setError('');
     setSubmitting(true);
     api
-      .requestPasswordReset(email)
-      .then(() => onChangeView('check-email'))
+      .requestPasswordReset(trimmedEmail)
+      .then(() => onSent(trimmedEmail))
       .catch((e: Error) => setError(e.message))
       .finally(() => setSubmitting(false));
   }
@@ -360,14 +358,13 @@ function ForgotPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =
   );
 }
 
-function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
-  const email = window.sessionStorage.getItem('toyota-recovery-email') || 'your email';
+function CheckEmail({ email, onChangeView }: { email: string; onChangeView: (view: AuthView) => void }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [resending, setResending] = useState(false);
 
   async function resend() {
-    if (resending) return;
+    if (resending || !email) return;
     setError('');
     setMessage('');
     setResending(true);
@@ -391,9 +388,13 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
         <h2>{api.live ? 'Reset link sent' : 'Demo reset ready'}</h2>
         <span>
           {api.live ? (
-            <>
-              We sent password reset instructions to <strong>{email}</strong>.
-            </>
+            email ? (
+              <>
+                We sent password reset instructions to <strong>{email}</strong>.
+              </>
+            ) : (
+              'We sent password reset instructions to your email.'
+            )
           ) : (
             'Email delivery is disabled. Use the demo reset link below.'
           )}
@@ -410,9 +411,11 @@ function CheckEmail({ onChangeView }: { onChangeView: (view: AuthView) => void }
           {error}
         </div>
       )}
-      <button type="button" className="auth-back" disabled={resending} onClick={resend}>
-        {resending ? 'Sending…' : 'Resend email'}
-      </button>
+      {email && (
+        <button type="button" className="auth-back" disabled={resending} onClick={resend}>
+          {resending ? 'Sending…' : 'Resend email'}
+        </button>
+      )}
       <button type="button" className="auth-link" onClick={() => onChangeView('sign-in')}>
         Return to sign in
       </button>
@@ -478,11 +481,11 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
 
 export function AuthFlow({
   onAuthenticated,
-  portal = 'customer',
   onBack,
   initialView,
 }: AuthFlowProps) {
   const [view, setView] = useState<AuthView>(initialView ?? 'sign-in');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
 
   return (
     <main className="auth-page">
@@ -503,7 +506,6 @@ export function AuthFlow({
               <SignInForm
                 onAuthenticated={onAuthenticated}
                 onChangeView={setView}
-                portal={portal}
               />
             )}
             {view === 'create-account' && <CreateAccountForm onChangeView={setView} />}
@@ -526,8 +528,16 @@ export function AuthFlow({
                 </CtaPill>
               </div>
             )}
-            {view === 'forgot-password' && <ForgotPasswordForm onChangeView={setView} />}
-            {view === 'check-email' && <CheckEmail onChangeView={setView} />}
+            {view === 'forgot-password' && (
+              <ForgotPasswordForm
+                onChangeView={setView}
+                onSent={(email) => {
+                  setRecoveryEmail(email);
+                  setView('check-email');
+                }}
+              />
+            )}
+            {view === 'check-email' && <CheckEmail email={recoveryEmail} onChangeView={setView} />}
             {view === 'reset-password' && <ResetPasswordForm onChangeView={setView} />}
             {view === 'password-updated' && (
               <div className="auth-message">
