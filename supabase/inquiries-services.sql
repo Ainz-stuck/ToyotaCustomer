@@ -57,6 +57,33 @@ begin
       to authenticated
       using ((select public.is_staff()))
       with check ((select public.is_staff()));
+  else
+    create schema if not exists private;
+    execute $fn$
+      create or replace function private.is_active_staff()
+      returns boolean
+      language sql
+      stable
+      security definer
+      set search_path = ''
+      as $body$
+        select exists (
+          select 1 from public.staff
+          where user_id = (select auth.uid()) and status = 'Active'
+        );
+      $body$;
+    $fn$;
+    drop policy if exists staff_full_access on public.inquiries_services;
+    create policy staff_full_access
+      on public.inquiries_services
+      for all
+      to authenticated
+      using ((select private.is_active_staff()))
+      with check ((select private.is_active_staff()));
+    revoke all on schema private from public, anon;
+    revoke all on function private.is_active_staff() from public, anon;
+    grant usage on schema private to authenticated;
+    grant execute on function private.is_active_staff() to authenticated;
   end if;
 
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
@@ -152,8 +179,7 @@ end
 $$;
 
 revoke all on table public.inquiries_services from anon;
-revoke insert, update, delete on table public.inquiries_services from authenticated;
-grant select on table public.inquiries_services to authenticated;
+grant select, insert, update, delete on table public.inquiries_services to authenticated;
 
 drop function if exists public.create_customer_inquiry_service(text, text, text, date);
 revoke all on function public.submit_inquiry_service(uuid, text, text, text, text, text, text, date) from public, anon, authenticated;

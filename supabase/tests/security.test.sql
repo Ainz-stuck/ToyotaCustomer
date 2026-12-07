@@ -55,8 +55,13 @@ select ok(
 );
 select ok(
   not has_table_privilege('anon', 'public.inquiries_services', 'SELECT,INSERT,UPDATE,DELETE')
-  and not has_table_privilege('authenticated', 'public.inquiries_services', 'INSERT,UPDATE,DELETE'),
-  'anonymous and customer roles cannot directly write inquiries_services'
+  and not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'inquiries_services'
+      and cmd in ('INSERT', 'UPDATE', 'DELETE')
+      and policyname not in ('staff full access', 'staff_full_access')
+  ),
+  'anonymous users have no access and only staff policies can write inquiries_services'
 );
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.test_drives'::regclass),

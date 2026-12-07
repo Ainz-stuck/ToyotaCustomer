@@ -83,8 +83,11 @@ test('fresh and upgrade schemas remove the direct customer inquiry policy', asyn
     assert.match(sql, /create or replace function public\.submit_inquiry_service[\s\S]*?security invoker[\s\S]*?pg_advisory_xact_lock/i);
     assert.match(sql, /grant execute on function public\.submit_inquiry_service\([^)]+\) to service_role/i);
     assert.match(sql, /create policy "own inquiries services read"\s+on public\.inquiries_services[\s\S]*?my_customer_id\(\)/i);
-    assert.match(sql, /revoke insert, update, delete on table public\.inquiries_services from .*authenticated/i);
+    assert.match(sql, /revoke all on table public\.inquiries_services from anon/i);
+    assert.match(sql, /grant select, insert, update, delete on table public\.inquiries_services to authenticated/i);
   }
+  assert.match(schema, /'inquiries_services'[\s\S]*?create policy "staff full access" on public\.%I[\s\S]*?is_staff\(\)/i);
+  assert.match(inquiriesServices, /create policy staff_full_access\s+on public\.inquiries_services[\s\S]*?is_(?:active_)?staff\(\)/i);
   assert.doesNotMatch(schema, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
   assert.doesNotMatch(hardening, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
   assert.doesNotMatch(schema, /create_customer_inquiry_service/i);
