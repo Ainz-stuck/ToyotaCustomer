@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  handleInquiriesServicesGet,
-  handleInquiriesServicesPost,
-} from '../src/lib/inquiries-services-handler.mjs';
+import { handleInquiriesServicesPost } from '../src/lib/inquiries-services-handler.mjs';
 
 const validEnv = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co',
@@ -18,8 +15,6 @@ function makeClient({
   rpcAllowed = true,
   missingCustomerIdColumn = false,
   recentCount = 0,
-  ilikePatterns = [],
-  rows = [],
   inserted = [],
 } = {}) {
   return (_url, key) => ({
@@ -33,24 +28,30 @@ function makeClient({
       if (missingRpc || missingCustomerIdColumn) {
         return { data: null, error: { code: 'PGRST202' } };
       }
-      if (!rpcAllowed) return { data: false, error: null };
-      inserted.push({
-        customer_id: args.p_customer_id,
-        customer_name: args.p_customer_name,
+      if (!rpcAllowed) return { data: { allowed: false, item: null }, error: null };
+      const item = {
+        id: 'row-rpc-1',
         vehicle_name: args.p_vehicle_name,
         category: args.p_category,
         details: args.p_details,
-        email: args.p_email,
-        phone: args.p_phone,
         service_date: args.p_service_date,
         status: 'New',
+        created_at: '2026-12-07T08:00:00Z',
+      };
+      inserted.push({
+        customer_id: args.p_customer_id,
+        customer_name: args.p_customer_name,
+        email: args.p_email,
+        phone: args.p_phone,
+        ...item,
       });
-      return { data: true, error: null };
+      return { data: { allowed: true, item }, error: null };
     },
     from: (table) => {
       let hasCustomerIdFilter = false;
       let isCountQuery = false;
       let usedHead = false;
+      let lastInserted = null;
       const runQuery = () => {
         if (missingCustomerIdColumn && hasCustomerIdFilter) {
           // HTTP HEAD responses have no body, so PostgREST clients lose error.code.
@@ -59,7 +60,7 @@ function makeClient({
         if (isCountQuery) {
           return { data: [], count: recentCount, error: null };
         }
-        return { data: rows, count: null, error: null };
+        return { data: [], count: null, error: null };
       };
       const chain = {
         select: (_columns, opts) => {
@@ -73,19 +74,33 @@ function makeClient({
         },
         gte: () => chain,
         limit: () => chain,
-        ilike: (_column, pattern) => {
-          ilikePatterns.push(pattern);
-          return chain;
-        },
-        order: async () => runQuery(),
+        ilike: () => chain,
         maybeSingle: async () => ({ data: customer, error: null }),
-        then: (resolve) => resolve(runQuery()),
-        insert: async (payload) => {
-          if (missingCustomerIdColumn && 'customer_id' in payload) {
-            return { error: { code: 'PGRST204' } };
+        single: async () => {
+          if (missingCustomerIdColumn && lastInserted && 'customer_id' in lastInserted) {
+            return { data: null, error: { code: 'PGRST204' } };
           }
-          inserted.push(payload);
-          return { error: null };
+          if (lastInserted) {
+            inserted.push(lastInserted);
+            return {
+              data: {
+                id: 'row-fallback-1',
+                vehicle_name: lastInserted.vehicle_name,
+                category: lastInserted.category,
+                details: lastInserted.details,
+                service_date: lastInserted.service_date,
+                status: lastInserted.status,
+                created_at: '2026-12-07T08:00:00Z',
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: null };
+        },
+        then: (resolve) => resolve(runQuery()),
+        insert: (payload) => {
+          lastInserted = payload;
+          return chain;
         },
       };
       return chain;
@@ -93,9 +108,9 @@ function makeClient({
   });
 }
 
-test('rejects unauthenticated requests and missing server config on inquiries-services', async () => {
-  const missingEnv = await handleInquiriesServicesGet(
-    new Request('https://shop.example/api/inquiries-services'),
+test('rejects unauthenticated requests and missing server config on inquiries-services POST', async () => {
+  const missingEnv = await handleInquiriesServicesPost(
+    new Request('https://shop.example/api/inquiries-services', { method: 'POST', body: '{}' }),
     { env: {}, createClient: makeClient() },
   );
   assert.equal(missingEnv.status, 503);
@@ -107,7 +122,7 @@ test('rejects unauthenticated requests and missing server config on inquiries-se
   assert.equal(noAuth.status, 401);
 });
 
-test('validates payload and inserts inquiry/service with customer_id', async () => {
+test('validates payload and returns created item from submit_inquiry_service RPC', async () => {
   const bad = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
       method: 'POST',
@@ -133,6 +148,8 @@ test('validates payload and inserts inquiry/service with customer_id', async () 
     { env: validEnv, createClient: makeClient({ inserted }) },
   );
   assert.equal(ok.status, 201);
+  assert.equal(ok.body.item.id, 'row-rpc-1');
+  assert.equal(ok.body.item.vehicle_name, 'Toyota Fortuner GR-S');
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].customer_id, 'cust-1');
   assert.equal(inserted[0].customer_name, 'Aiko Sato');
@@ -140,7 +157,7 @@ test('validates payload and inserts inquiry/service with customer_id', async () 
   assert.equal(inserted[0].status, 'New');
 });
 
-test('falls back cleanly on GET and POST when customer_id column is missing (42703)', async () => {
+test('falls back cleanly on POST when customer_id column is missing (PGRST204)', async () => {
   const inserted = [];
   const postRes = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
@@ -156,49 +173,13 @@ test('falls back cleanly on GET and POST when customer_id column is missing (427
     { env: validEnv, createClient: makeClient({ missingCustomerIdColumn: true, inserted }) },
   );
   assert.equal(postRes.status, 201);
+  assert.equal(postRes.body.item.id, 'row-fallback-1');
   assert.equal(inserted.length, 1);
   assert.equal('customer_id' in inserted[0], false);
   assert.equal(inserted[0].email, 'aiko@example.com');
-
-  const sampleRow = {
-    id: 'row-1',
-    vehicle_name: 'Toyota Fortuner GR-S',
-    category: 'Service & repair',
-    details: 'Transmission Issues on my car',
-    service_date: '2026-12-09',
-    status: 'New',
-    created_at: '2026-12-07T01:00:00Z',
-  };
-  const getRes = await handleInquiriesServicesGet(
-    new Request('https://shop.example/api/inquiries-services', {
-      headers: { authorization: 'Bearer tok' },
-    }),
-    { env: validEnv, createClient: makeClient({ missingCustomerIdColumn: true, rows: [sampleRow] }) },
-  );
-  assert.equal(getRes.status, 200);
-  assert.deepEqual(getRes.body.items, [sampleRow]);
 });
 
-test('escapes SQL wildcards in 42703 email lookup and rate-limits excessive POSTs', async () => {
-  const ilikePatterns = [];
-  const getRes = await handleInquiriesServicesGet(
-    new Request('https://shop.example/api/inquiries-services', {
-      headers: { authorization: 'Bearer tok' },
-    }),
-    {
-      env: validEnv,
-      createClient: makeClient({
-        user: { id: 'u-wild', email: 'a_b%c@example.com', email_confirmed_at: '2026-12-01T00:00:00Z' },
-        customer: { id: 'c-wild', first_name: 'Ana', last_name: 'Rey', email: 'a_b%c@example.com', phone: '' },
-        missingCustomerIdColumn: true,
-        ilikePatterns,
-        rows: [],
-      }),
-    },
-  );
-  assert.equal(getRes.status, 200);
-  assert.deepEqual(ilikePatterns, ['a\\_b\\%c@example.com']);
-
+test('rate-limits excessive POSTs on RPC, fallback, and unverified fallback accounts', async () => {
   const rpcRateLimited = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
       method: 'POST',

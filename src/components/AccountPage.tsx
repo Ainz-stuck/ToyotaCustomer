@@ -31,6 +31,10 @@ export function AccountPage({
   onRemoveSaved,
   savedLoadError,
   savedLoading,
+  inquiries,
+  inquiriesLoaded,
+  inquiriesLoadError,
+  onInquiryCreated,
   initialInquiryVehicle = '',
   onProfileSaved,
 }: {
@@ -42,12 +46,15 @@ export function AccountPage({
   onRemoveSaved: (id: string) => void;
   savedLoadError: string;
   savedLoading: boolean;
+  inquiries: Inquiry[];
+  inquiriesLoaded: boolean;
+  inquiriesLoadError: string;
+  onInquiryCreated: (item: Inquiry) => void;
   initialInquiryVehicle?: string;
   onProfileSaved: (profile: Profile) => void;
 }) {
   const [savedMessage, setSavedMessage] = useState('');
   const [notices, setNotices] = useState<Notice[]>([]);
-  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [testDrives, setTestDrives] = useState<TestDrive[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
@@ -67,19 +74,6 @@ export function AccountPage({
         .then((items) => {
           if (active) {
             setNotices(items);
-            setLoadedPage(page);
-          }
-        })
-        .catch((error: Error) => {
-          if (active) setLoadError(error.message);
-        });
-    }
-    if (page === 'inquiries') {
-      api
-        .listInquiries()
-        .then((items) => {
-          if (active) {
-            setInquiries(items);
             setLoadedPage(page);
           }
         })
@@ -273,7 +267,7 @@ export function AccountPage({
               const d = new FormData(f);
               setInquirySubmitting(true);
               try {
-                await api.createInquiry({
+                const created = await api.createInquiry({
                   vehicleName: String(d.get('vehicle') ?? 'General inquiry'),
                   category: String(d.get('category')) as InquiryCategory,
                   details: String(d.get('details') ?? ''),
@@ -282,13 +276,7 @@ export function AccountPage({
                 f.reset();
                 setMsgIsError(false);
                 setMsg('Request submitted');
-                try {
-                  setInquiries(await api.listInquiries());
-                  setLoadError('');
-                  setLoadedPage('inquiries');
-                } catch (error) {
-                  setLoadError((error as Error).message);
-                }
+                onInquiryCreated(created);
               } catch (err) {
                 setMsgIsError(true);
                 setMsg((err as Error).message);
@@ -346,11 +334,11 @@ export function AccountPage({
           </form>
         </Bezel>
 
-        {loadError ? (
+        {inquiriesLoadError ? (
           <p className="auth-alert" role="alert">
-            Could not load inquiries &amp; services: {loadError}
+            Could not load inquiries &amp; services: {inquiriesLoadError}
           </p>
-        ) : loadedPage !== page ? (
+        ) : !inquiriesLoaded ? (
           <p role="status">Loading inquiries &amp; services…</p>
         ) : (
           <>

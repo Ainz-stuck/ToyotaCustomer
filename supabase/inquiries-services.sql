@@ -37,6 +37,10 @@ create index if not exists inquiries_services_status_created_idx
 create index if not exists inquiries_services_customer_created_idx
   on public.inquiries_services (customer_id, created_at desc);
 
+create index if not exists inquiries_services_email_lower_idx
+  on public.inquiries_services (lower(btrim(email)))
+  where email is not null;
+
 alter table public.inquiries_services enable row level security;
 
 do $$
@@ -105,6 +109,7 @@ create policy "own inquiries services read"
   to authenticated
   using (customer_id = (select public.my_customer_id()));
 
+drop function if exists public.submit_inquiry_service(uuid, text, text, text, text, text, text, date);
 create or replace function public.submit_inquiry_service(
   p_customer_id uuid,
   p_customer_name text,
@@ -115,13 +120,14 @@ create or replace function public.submit_inquiry_service(
   p_phone text default null,
   p_service_date date default null
 )
-returns boolean
+returns jsonb
 language plpgsql
 security invoker
 set search_path = ''
 as $$
 declare
   v_recent integer;
+  v_item jsonb;
 begin
   if p_customer_id is null then
     raise exception 'Customer profile required' using errcode = '22023';
@@ -148,7 +154,7 @@ begin
      and created_at >= statement_timestamp() - interval '15 minutes';
 
   if v_recent >= 5 then
-    return false;
+    return jsonb_build_object('allowed', false, 'item', null);
   end if;
 
   insert into public.inquiries_services (
@@ -172,9 +178,18 @@ begin
     nullif(btrim(p_phone), ''),
     p_service_date,
     'New'
-  );
+  )
+  returning jsonb_build_object(
+    'id', id,
+    'vehicle_name', vehicle_name,
+    'category', category,
+    'details', details,
+    'service_date', service_date,
+    'status', status,
+    'created_at', created_at
+  ) into v_item;
 
-  return true;
+  return jsonb_build_object('allowed', true, 'item', v_item);
 end
 $$;
 

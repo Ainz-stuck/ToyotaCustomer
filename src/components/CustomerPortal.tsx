@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import grSupraShowroom from '../../public/images/gr-supra-showroom.jpg';
-import { api, type PortalVehicle } from '../lib/api';
+import { api, type Inquiry, type PortalVehicle } from '../lib/api';
 import { DEALERSHIP_NAME } from '../lib/config';
 import {
   CtaPill,
@@ -604,6 +604,34 @@ function HomePage({
   );
 }
 
+type InquiriesAccountState = {
+  key: string;
+  items: Inquiry[];
+  loaded: boolean;
+  error: string;
+};
+
+function syncCustomerInquiries(
+  accountKey: string,
+  isActive: () => boolean,
+  setInquiriesAccount: (updater: InquiriesAccountState | ((prev: InquiriesAccountState) => InquiriesAccountState)) => void,
+) {
+  api
+    .listInquiries()
+    .then((items) => {
+      if (isActive()) setInquiriesAccount({ key: accountKey, items, loaded: true, error: '' });
+    })
+    .catch((error: Error) => {
+      if (!isActive()) return;
+      setInquiriesAccount((prev) => ({
+        key: accountKey,
+        items: prev.key === accountKey ? prev.items : [],
+        loaded: true,
+        error: prev.key === accountKey && prev.items.length > 0 ? '' : error.message,
+      }));
+    });
+}
+
 export function CustomerPortal({
   initialVehicles = [],
   isCustomer,
@@ -642,6 +670,12 @@ export function CustomerPortal({
     initials: string;
     error: string;
   }>({ key: '', initials: '', error: '' });
+  const [inquiriesAccount, setInquiriesAccount] = useState<InquiriesAccountState>({
+    key: '',
+    items: [],
+    loaded: false,
+    error: '',
+  });
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
     key: '',
     message: '',
@@ -651,6 +685,9 @@ export function CustomerPortal({
   const savedLoadError = isCustomer && savedAccount.key === accountKey ? savedAccount.error : '';
   const initials = isCustomer && identityAccount.key === accountKey ? identityAccount.initials : '';
   const identityError = isCustomer && identityAccount.key === accountKey ? identityAccount.error : '';
+  const inquiries = isCustomer && inquiriesAccount.key === accountKey ? inquiriesAccount.items : [];
+  const inquiriesLoaded = isCustomer && inquiriesAccount.key === accountKey && inquiriesAccount.loaded;
+  const inquiriesLoadError = isCustomer && inquiriesAccount.key === accountKey ? inquiriesAccount.error : '';
   const actionError = actionErrorState.key === accountKey ? actionErrorState.message : '';
 
   useEffect(() => {
@@ -691,6 +728,24 @@ export function CustomerPortal({
     };
   }, [isCustomer, accountKey]);
 
+  useEffect(() => {
+    if (!isCustomer) return;
+    let active = true;
+    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey]);
+
+  useEffect(() => {
+    if (!isCustomer || page !== 'inquiries') return;
+    let active = true;
+    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey, page]);
+
   const [catalogCategory, setCatalogCategory] = useState('All');
   const [inquiryVehicle, setInquiryVehicle] = useState('');
 
@@ -715,6 +770,24 @@ export function CustomerPortal({
       active = false;
     };
   }, [isCustomer, accountKey]);
+
+  useEffect(() => {
+    if (!isCustomer) return;
+    let active = true;
+    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey]);
+
+  useEffect(() => {
+    if (!isCustomer || page !== 'inquiries') return;
+    let active = true;
+    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer, accountKey, page]);
 
   const protectedPages: CustomerPage[] = ['test-drive', 'test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
 
@@ -859,6 +932,20 @@ export function CustomerPortal({
         onRemoveSaved={toggleSaved}
         savedLoadError={savedLoadError}
         savedLoading={!savedLoaded}
+        inquiries={inquiries}
+        inquiriesLoaded={inquiriesLoaded}
+        inquiriesLoadError={inquiriesLoadError}
+        onInquiryCreated={(item) =>
+          setInquiriesAccount((prev) => {
+            const current = prev.key === accountKey ? prev.items.filter((i) => !item.id || i.id !== item.id) : [];
+            return {
+              key: accountKey,
+              items: [item, ...current].slice(0, 50),
+              loaded: true,
+              error: '',
+            };
+          })
+        }
         initialInquiryVehicle={inquiryVehicle}
         onProfileSaved={(saved) =>
           setIdentityAccount({

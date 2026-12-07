@@ -188,45 +188,31 @@ export const api = {
 
   // ----- inquiries & services -----
   async listInquiries(): Promise<Inquiry[]> {
-    if (!sb) return mem.get<Inquiry[]>('inquiries_services', []);
-    const { data: session, error: sessionError } = await sb.auth.getSession();
-    fail(sessionError);
-    if (!session.session?.access_token) throw new Error('You must be signed in.');
-    const response = await fetch('/api/inquiries-services', {
-      headers: { Authorization: `Bearer ${session.session.access_token}` },
-    });
-    let payload: { items?: Array<Record<string, unknown>>; error?: string };
-    try { payload = await response.json() as { items?: Array<Record<string, unknown>>; error?: string }; }
-    catch { throw new Error('The inquiries & services endpoint returned an invalid response.'); }
-    if (!response.ok) throw new Error(payload.error ?? 'Could not load your inquiries and service requests.');
-    return (payload.items ?? []).map((row) => ({
-      id: String(row.id ?? ''),
-      vehicle: typeof row.vehicle_name === 'string' && row.vehicle_name ? row.vehicle_name : 'General inquiry',
-      category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
-      details: typeof row.details === 'string' ? row.details : '',
-      serviceDate: typeof row.service_date === 'string' && row.service_date ? day(row.service_date) : '',
-      status: typeof row.status === 'string' && row.status ? row.status : 'New',
-      created: day(String(row.created_at ?? new Date().toISOString())),
-    }));
+    if (!sb) return mem.get<Inquiry[]>('inquiries_services', []).slice(0, 50);
+    const { data, error } = await sb
+      .from('inquiries_services')
+      .select('id, vehicle_name, category, details, service_date, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    fail(error);
+    return (data ?? []).map((row) => mapInquiryRow(row as Record<string, unknown>));
   },
-  async createInquiry(input: InquiryInput) {
+  async createInquiry(input: InquiryInput): Promise<Inquiry> {
     const normalized = normalizeInquiryServiceInput(input);
     if (!sb) {
       const now = Date.now();
+      const created: Inquiry = {
+        id: String(now),
+        vehicle: normalized.vehicleName,
+        category: normalized.category,
+        details: normalized.details,
+        serviceDate: normalized.serviceDate ? day(normalized.serviceDate) : '',
+        status: 'New',
+        created: day(new Date(now).toISOString()),
+      };
       const inquiries = mem.get<Inquiry[]>('inquiries_services', []);
-      mem.set('inquiries_services', [
-        {
-          id: String(now),
-          vehicle: normalized.vehicleName,
-          category: normalized.category,
-          details: normalized.details,
-          serviceDate: normalized.serviceDate ? day(normalized.serviceDate) : '',
-          status: 'New',
-          created: day(new Date(now).toISOString()),
-        },
-        ...inquiries,
-      ]);
-      return;
+      mem.set('inquiries_services', [created, ...inquiries].slice(0, 50));
+      return created;
     }
     const { data: session, error: sessionError } = await sb.auth.getSession();
     fail(sessionError);
@@ -239,9 +225,32 @@ export const api = {
       },
       body: JSON.stringify(normalized),
     });
-    let payload: { error?: string };
-    try { payload = await response.json() as { error?: string }; }
+    let payload: { item?: Record<string, unknown>; error?: string };
+    try { payload = await response.json() as { item?: Record<string, unknown>; error?: string }; }
     catch { throw new Error('The inquiries & services endpoint returned an invalid response.'); }
     if (!response.ok) throw new Error(payload.error ?? 'Could not save your inquiry or service request.');
+    return payload.item
+      ? mapInquiryRow(payload.item)
+      : {
+          id: String(Date.now()),
+          vehicle: normalized.vehicleName,
+          category: normalized.category,
+          details: normalized.details,
+          serviceDate: normalized.serviceDate ? day(normalized.serviceDate) : '',
+          status: 'New',
+          created: day(new Date().toISOString()),
+        };
   },
 };
+
+function mapInquiryRow(row: Record<string, unknown>): Inquiry {
+  return {
+    id: String(row.id ?? ''),
+    vehicle: typeof row.vehicle_name === 'string' && row.vehicle_name ? row.vehicle_name : 'General inquiry',
+    category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
+    details: typeof row.details === 'string' ? row.details : '',
+    serviceDate: typeof row.service_date === 'string' && row.service_date ? day(row.service_date) : '',
+    status: typeof row.status === 'string' && row.status ? row.status : 'New',
+    created: day(String(row.created_at ?? new Date().toISOString())),
+  };
+}

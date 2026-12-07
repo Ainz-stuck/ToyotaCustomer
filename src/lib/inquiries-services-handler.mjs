@@ -23,35 +23,7 @@ const authOptions = {
   logLabel: 'Inquiry',
 };
 
-/** Handle authenticated GET /api/inquiries-services reads for the customer queue. */
-export async function handleInquiriesServicesGet(request, deps) {
-  const auth = await authenticateCustomer(request, deps, authOptions);
-  if (auth.error) return auth.error;
-
-  const { service, user, customer } = auth;
-  const selectColumns = 'id, vehicle_name, category, details, service_date, status, created_at';
-  let { data, error } = await service
-    .from('inquiries_services')
-    .select(selectColumns)
-    .eq('customer_id', customer.id)
-    .order('created_at', { ascending: false });
-
-  if (isMissingColumnError(error)) {
-    const verifiedEmail = user.email_confirmed_at ? (customer.email || user.email || '').trim() : '';
-    if (!verifiedEmail) return result({ items: [] }, 200);
-    ({ data, error } = await service
-      .from('inquiries_services')
-      .select(selectColumns)
-      .ilike('email', escapeIlikeLiteral(verifiedEmail))
-      .order('created_at', { ascending: false }));
-  }
-
-  if (error) {
-    console.error('Inquiries & services read failed:', error.code);
-    return result('Could not load your inquiries and service requests.', 500);
-  }
-  return result({ items: data ?? [] }, 200);
-}
+const selectColumns = 'id, vehicle_name, category, details, service_date, status, created_at';
 
 /** Handle authenticated POST /api/inquiries-services writes shared with Admin Dashboard. */
 export async function handleInquiriesServicesPost(request, deps) {
@@ -81,7 +53,7 @@ export async function handleInquiriesServicesPost(request, deps) {
     email ||
     'Customer';
 
-  const { data: allowed, error: rpcError } = await service.rpc('submit_inquiry_service', {
+  const { data: rpcData, error: rpcError } = await service.rpc('submit_inquiry_service', {
     p_customer_id: customer.id,
     p_customer_name: customerName,
     p_vehicle_name: normalized.vehicleName,
@@ -93,10 +65,25 @@ export async function handleInquiriesServicesPost(request, deps) {
   });
 
   if (!rpcError) {
+    const allowed = typeof rpcData === 'boolean' ? rpcData : rpcData?.allowed;
     if (allowed !== true) {
       return result('Too many requests sent recently. Please wait a few minutes and try again.', 429);
     }
-    return result({ success: true }, 201);
+    const item = rpcData && typeof rpcData === 'object' && 'item' in rpcData ? rpcData.item : null;
+    return result(
+      {
+        item: item ?? {
+          id: '',
+          vehicle_name: normalized.vehicleName,
+          category: normalized.category,
+          details: normalized.details,
+          service_date: normalized.serviceDate,
+          status: 'New',
+          created_at: new Date().toISOString(),
+        },
+      },
+      201,
+    );
   }
 
   if (rpcError.code !== '42883' && rpcError.code !== 'PGRST202') {
@@ -146,13 +133,18 @@ export async function handleInquiriesServicesPost(request, deps) {
     status: 'New',
   };
 
-  let { error: insertError } = await service.from('inquiries_services').insert({
-    customer_id: customer.id,
-    ...baseRow,
-  });
+  let { data: insertedRow, error: insertError } = await service
+    .from('inquiries_services')
+    .insert({ customer_id: customer.id, ...baseRow })
+    .select(selectColumns)
+    .single();
 
   if (isMissingColumnError(insertError)) {
-    ({ error: insertError } = await service.from('inquiries_services').insert(baseRow));
+    ({ data: insertedRow, error: insertError } = await service
+      .from('inquiries_services')
+      .insert(baseRow)
+      .select(selectColumns)
+      .single());
   }
 
   if (insertError) {
@@ -160,5 +152,5 @@ export async function handleInquiriesServicesPost(request, deps) {
     return result('Could not save your inquiry or service request. Please try again.', 500);
   }
 
-  return result({ success: true }, 201);
+  return result({ item: insertedRow }, 201);
 }

@@ -156,7 +156,7 @@ select ok(
 );
 select ok(
   (
-    select count(*) = 11
+    select count(*) = 12
     from pg_indexes
     where schemaname = 'public'
       and indexname = any(array[
@@ -169,6 +169,7 @@ select ok(
         'inquiries_customer_created_idx',
         'inquiries_vehicle_id_idx',
         'inquiry_messages_inquiry_created_idx',
+        'inquiries_services_email_lower_idx',
         'saved_vehicles_vehicle_id_idx',
         'notifications_customer_created_idx'
       ])
