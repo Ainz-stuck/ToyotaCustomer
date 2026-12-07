@@ -613,16 +613,20 @@ type InquiriesAccountState = {
 
 function syncCustomerInquiries(
   accountKey: string,
+  seq: number,
+  seqRef: { current: number },
   isActive: () => boolean,
   setInquiriesAccount: (updater: InquiriesAccountState | ((prev: InquiriesAccountState) => InquiriesAccountState)) => void,
 ) {
   api
     .listInquiries()
     .then((items) => {
-      if (isActive()) setInquiriesAccount({ key: accountKey, items, loaded: true, error: '' });
+      if (isActive() && seqRef.current === seq) {
+        setInquiriesAccount({ key: accountKey, items, loaded: true, error: '' });
+      }
     })
     .catch((error: Error) => {
-      if (!isActive()) return;
+      if (!isActive() || seqRef.current !== seq) return;
       setInquiriesAccount((prev) => ({
         key: accountKey,
         items: prev.key === accountKey ? prev.items : [],
@@ -676,6 +680,7 @@ export function CustomerPortal({
     loaded: false,
     error: '',
   });
+  const inquiriesSeqRef = useRef(0);
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
     key: '',
     message: '',
@@ -731,7 +736,8 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
-    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    const seq = ++inquiriesSeqRef.current;
+    syncCustomerInquiries(accountKey, seq, inquiriesSeqRef, () => active, setInquiriesAccount);
     return () => {
       active = false;
     };
@@ -740,7 +746,8 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer || page !== 'inquiries') return;
     let active = true;
-    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
+    const seq = ++inquiriesSeqRef.current;
+    syncCustomerInquiries(accountKey, seq, inquiriesSeqRef, () => active, setInquiriesAccount);
     return () => {
       active = false;
     };
@@ -770,24 +777,6 @@ export function CustomerPortal({
       active = false;
     };
   }, [isCustomer, accountKey]);
-
-  useEffect(() => {
-    if (!isCustomer) return;
-    let active = true;
-    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
-    return () => {
-      active = false;
-    };
-  }, [isCustomer, accountKey]);
-
-  useEffect(() => {
-    if (!isCustomer || page !== 'inquiries') return;
-    let active = true;
-    syncCustomerInquiries(accountKey, () => active, setInquiriesAccount);
-    return () => {
-      active = false;
-    };
-  }, [isCustomer, accountKey, page]);
 
   const protectedPages: CustomerPage[] = ['test-drive', 'test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
 
@@ -935,7 +924,8 @@ export function CustomerPortal({
         inquiries={inquiries}
         inquiriesLoaded={inquiriesLoaded}
         inquiriesLoadError={inquiriesLoadError}
-        onInquiryCreated={(item) =>
+        onInquiryCreated={(item) => {
+          inquiriesSeqRef.current += 1;
           setInquiriesAccount((prev) => {
             const current = prev.key === accountKey ? prev.items.filter((i) => !item.id || i.id !== item.id) : [];
             return {
@@ -944,8 +934,8 @@ export function CustomerPortal({
               loaded: true,
               error: '',
             };
-          })
-        }
+          });
+        }}
         initialInquiryVehicle={inquiryVehicle}
         onProfileSaved={(saved) =>
           setIdentityAccount({

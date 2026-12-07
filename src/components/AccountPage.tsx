@@ -238,7 +238,7 @@ export function AccountPage({
   }
 
   if (page === 'inquiries') {
-    const vehicleOptions = vehicles.map((v) => `Toyota ${v.model}`);
+    const vehicleOptions = Array.from(new Set(vehicles.map((v) => `Toyota ${v.model}`)));
     const defaultVehicle =
       initialInquiryVehicle && vehicleOptions.includes(initialInquiryVehicle)
         ? initialInquiryVehicle

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
+import { formatInquiryDay as day, mapInquiryRow, normalizeInquiryServiceInput } from './inquiry-validation.mjs';
 import { getSupabaseConfig } from './supabase-config.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
@@ -40,11 +40,6 @@ const mem = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('mock:' + k) || '') as T; } catch { return d; } },
   set(k: string, v: unknown) { localStorage.setItem('mock:' + k, JSON.stringify(v)); },
 };
-const day = (d: string) =>
-  new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00` : d).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
 async function currentUserId(): Promise<string> {
   const { data: { user }, error } = await sb!.auth.getUser();
@@ -242,15 +237,3 @@ export const api = {
         };
   },
 };
-
-function mapInquiryRow(row: Record<string, unknown>): Inquiry {
-  return {
-    id: String(row.id ?? ''),
-    vehicle: typeof row.vehicle_name === 'string' && row.vehicle_name ? row.vehicle_name : 'General inquiry',
-    category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
-    details: typeof row.details === 'string' ? row.details : '',
-    serviceDate: typeof row.service_date === 'string' && row.service_date ? day(row.service_date) : '',
-    status: typeof row.status === 'string' && row.status ? row.status : 'New',
-    created: day(String(row.created_at ?? new Date().toISOString())),
-  };
-}

@@ -17,7 +17,7 @@ function escapeIlikeLiteral(value) {
 
 const authOptions = {
   unconfiguredMessage: 'Inquiries and services are not configured on the server.',
-  unauthMessage: 'Sign in to view or submit inquiries and service requests.',
+  unauthMessage: 'Sign in to submit inquiries and service requests.',
   customerSelect: 'id, first_name, last_name, email, phone',
   lookupFailedMessage: 'Could not load your customer profile.',
   logLabel: 'Inquiry',
@@ -73,7 +73,7 @@ export async function handleInquiriesServicesPost(request, deps) {
     return result(
       {
         item: item ?? {
-          id: '',
+          id: crypto.randomUUID(),
           vehicle_name: normalized.vehicleName,
           category: normalized.category,
           details: normalized.details,

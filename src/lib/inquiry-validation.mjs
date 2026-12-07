@@ -31,3 +31,24 @@ export function normalizeInquiryServiceInput({ vehicleName, category, details, s
     serviceDate: rawDate || null,
   };
 }
+
+/** Format an ISO date or timestamp into a short month/day label without UTC day shifts. */
+export function formatInquiryDay(value) {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/** Map a raw inquiries_services row to the UI Inquiry shape. */
+export function mapInquiryRow(row) {
+  return {
+    id: String(row.id ?? ''),
+    vehicle: typeof row.vehicle_name === 'string' && row.vehicle_name ? row.vehicle_name : 'General inquiry',
+    category: row.category === 'Service & repair' ? 'Service & repair' : 'Car inquiry',
+    details: typeof row.details === 'string' ? row.details : '',
+    serviceDate: typeof row.service_date === 'string' && row.service_date ? formatInquiryDay(row.service_date) : '',
+    status: typeof row.status === 'string' && row.status ? row.status : 'New',
+    created: formatInquiryDay(String(row.created_at ?? new Date().toISOString())),
+  };
+}

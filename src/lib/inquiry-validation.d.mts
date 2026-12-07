@@ -12,3 +12,14 @@ export function normalizeInquiryServiceInput(input: {
   details: string;
   serviceDate: string | null;
 };
+
+export function formatInquiryDay(value: string): string;
+export function mapInquiryRow(row: Record<string, unknown>): {
+  id: string;
+  vehicle: string;
+  category: 'Car inquiry' | 'Service & repair';
+  details: string;
+  serviceDate: string;
+  status: string;
+  created: string;
+};

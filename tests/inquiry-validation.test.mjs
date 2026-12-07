@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeInquiryServiceInput } from '../src/lib/inquiry-validation.mjs';
+import { mapInquiryRow, normalizeInquiryServiceInput } from '../src/lib/inquiry-validation.mjs';
 
 test('validates inquiries & services payloads matching Admin schema', () => {
   assert.deepEqual(
@@ -45,4 +45,26 @@ test('validates inquiries & services payloads matching Admin schema', () => {
     () => normalizeInquiryServiceInput({ vehicleName: 'Toyota Vios', category: 'Service & repair', details: 'PMS', serviceDate: '2026-02-30' }),
     /valid preferred date/,
   );
+});
+
+test('maps Supabase inquiries_services rows with defaults and date-only formatting', () => {
+  const mapped = mapInquiryRow({
+    id: 'inq-1',
+    vehicle_name: '',
+    category: 'Service & repair',
+    details: 'Brake inspection',
+    service_date: '2026-12-09',
+    status: '',
+    created_at: '2026-12-07T08:00:00Z',
+  });
+  assert.deepEqual(mapped, {
+    id: 'inq-1',
+    vehicle: 'General inquiry',
+    category: 'Service & repair',
+    details: 'Brake inspection',
+    serviceDate: 'Dec 9',
+    status: 'New',
+    created: mapped.created,
+  });
+  assert.ok(mapped.created.length >= 5);
 });
