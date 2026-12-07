@@ -58,7 +58,7 @@ select ok(
   and not exists (
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'inquiries_services'
-      and cmd in ('INSERT', 'UPDATE', 'DELETE')
+      and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
       and policyname not in ('staff full access', 'staff_full_access')
   ),
   'anonymous users have no access and only staff policies can write inquiries_services'
