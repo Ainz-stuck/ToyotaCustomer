@@ -537,7 +537,7 @@ revoke all on function public.notify_test_drive() from public, anon, authenticat
 -- =====================================================================
 -- Realtime + vehicle photo storage
 -- =====================================================================
-alter publication supabase_realtime add table public.test_drives, public.inquiries_services, public.notifications;
+alter publication supabase_realtime add table public.vehicles, public.test_drives, public.inquiries_services, public.notifications;
 
 insert into storage.buckets (id, name, public) values ('vehicle-images', 'vehicle-images', true)
   on conflict (id) do nothing;

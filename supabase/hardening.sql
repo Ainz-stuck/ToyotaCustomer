@@ -22,6 +22,13 @@ begin
   ) then
     execute 'grant select (catalog_source, spec_source) on public.vehicles to anon';
   end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'vehicles'
+      and column_name = 'variant_details'
+  ) then
+    execute 'grant select (variant_details) on public.vehicles to anon';
+  end if;
 end $$;
 grant select on public.public_vehicles to anon, authenticated;
 alter view public.public_vehicles set (security_invoker = true);
@@ -170,5 +177,20 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 revoke all on function public.link_confirmed_user() from public, anon, authenticated;
 revoke all on function public.log_activity() from public, anon, authenticated;
 revoke all on function public.notify_test_drive() from public, anon, authenticated;
+
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['vehicles', 'test_drives', 'inquiries_services', 'notifications'] loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
 
 commit;

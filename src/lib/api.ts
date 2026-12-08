@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { formatInquiryDay as day, mapInquiryRow, normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { getSupabaseConfig } from './supabase-config.mjs';
+import { createTableDebouncer, getSupabaseConfig } from './supabase-config.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
 
@@ -235,5 +235,28 @@ export const api = {
           status: 'New',
           created: day(new Date().toISOString()),
         };
+  },
+
+  // ----- realtime -----
+  subscribeTableChanges(
+    tables: readonly string[],
+    onTableChange: (table: string) => void,
+    channelName: string,
+  ): () => void {
+    if (!sb || tables.length === 0) return () => {};
+    const debouncer = createTableDebouncer(onTableChange, 300);
+    let channel = sb.channel(channelName);
+    for (const table of tables) {
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        () => debouncer.trigger(table),
+      );
+    }
+    channel.subscribe();
+    return () => {
+      debouncer.clear();
+      void sb.removeChannel(channel);
+    };
   },
 };

@@ -65,6 +65,7 @@ test('fresh and upgrade schemas remove legacy inquiries and enforce inquiries_se
   assert.match(hardening, /drop function if exists public\.create_customer_inquiry/i);
   assert.match(schema, /vehicles_price_nonnegative/i);
   assert.match(hardening, /vehicles_price_nonnegative/i);
+  assert.match(hardening, /grant select \(variant_details\) on public\.vehicles to anon/i);
   assert.match(schema, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
   assert.match(hardening, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
   assert.match(lineup, /vehicles_catalog_source_check/i);
@@ -82,6 +83,8 @@ test('fresh and upgrade schemas remove legacy inquiries and enforce inquiries_se
   }
   assert.match(schema, /'inquiries_services'[\s\S]*?create policy "staff full access" on public\.%I[\s\S]*?is_staff\(\)/i);
   assert.match(inquiriesServices, /create policy staff_full_access\s+on public\.inquiries_services[\s\S]*?is_(?:active_)?staff\(\)/i);
+  assert.match(schema, /alter publication supabase_realtime add table public\.vehicles, public\.test_drives, public\.inquiries_services, public\.notifications/i);
+  assert.match(hardening, /array\['vehicles', 'test_drives', 'inquiries_services', 'notifications'\]/i);
   assert.doesNotMatch(schema, /create_customer_inquiry_service/i);
   assert.match(inquiriesServices, /drop function if exists public\.create_customer_inquiry_service/i);
 });

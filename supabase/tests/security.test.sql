@@ -1,6 +1,6 @@
 begin;
 
-select plan(41);
+select plan(42);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -189,6 +189,17 @@ select ok(
 select ok(
   exists (select 1 from pg_constraint where conname = 'vehicles_spec_source_check'),
   'specification source values are constrained'
+);
+select ok(
+  not exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+  or (
+    select count(*) = 4
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = any(array['vehicles', 'test_drives', 'inquiries_services', 'notifications'])
+  ),
+  'realtime publication includes vehicles, test_drives, inquiries_services, and notifications'
 );
 
 set local role service_role;

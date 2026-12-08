@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import grSupraShowroom from '../../public/images/gr-supra-showroom.jpg';
-import { api, type Inquiry, type PortalVehicle } from '../lib/api';
+import { api, type Inquiry, type Notice, type PortalVehicle, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME } from '../lib/config';
 import {
   CtaPill,
@@ -604,30 +604,42 @@ function HomePage({
   );
 }
 
-type InquiriesAccountState = {
+type AccountListState<T> = {
   key: string;
-  items: Inquiry[];
+  items: T[];
   loaded: boolean;
   error: string;
 };
 
-function syncCustomerInquiries(
+function emptyListState<T>(): AccountListState<T> {
+  return { key: '', items: [], loaded: false, error: '' };
+}
+
+function readListState<T>(isCustomer: boolean, accountKey: string, state: AccountListState<T>) {
+  return {
+    items: isCustomer && state.key === accountKey ? state.items : [],
+    loaded: isCustomer && state.key === accountKey && state.loaded,
+    error: isCustomer && state.key === accountKey ? state.error : '',
+  };
+}
+
+function syncAccountList<T>(
+  fetchList: () => Promise<T[]>,
   accountKey: string,
   seq: number,
   seqRef: { current: number },
   isActive: () => boolean,
-  setInquiriesAccount: (updater: InquiriesAccountState | ((prev: InquiriesAccountState) => InquiriesAccountState)) => void,
+  setState: (updater: AccountListState<T> | ((prev: AccountListState<T>) => AccountListState<T>)) => void,
 ) {
-  api
-    .listInquiries()
+  fetchList()
     .then((items) => {
       if (isActive() && seqRef.current === seq) {
-        setInquiriesAccount({ key: accountKey, items, loaded: true, error: '' });
+        setState({ key: accountKey, items, loaded: true, error: '' });
       }
     })
     .catch((error: Error) => {
       if (!isActive() || seqRef.current !== seq) return;
-      setInquiriesAccount((prev) => ({
+      setState((prev) => ({
         key: accountKey,
         items: prev.key === accountKey ? prev.items : [],
         loaded: true,
@@ -660,9 +672,9 @@ export function CustomerPortal({
   const [vehicles, setVehicles] = useState<PortalVehicle[]>(initialVehicles);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(hasInitialVehicles);
   const [vehicleLoadError, setVehicleLoadError] = useState('');
-  const [selected, setSelected] = useState<PortalVehicle | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedVariant, setSelectedVariant] = useState('');
-  const selectedVehicle = selected ?? vehicles[0];
+  const selectedVehicle = selectedId ? vehicles.find((v) => v.id === selectedId) : vehicles[0];
   const [savedAccount, setSavedAccount] = useState<{
     key: string;
     ids: string[];
@@ -674,13 +686,13 @@ export function CustomerPortal({
     initials: string;
     error: string;
   }>({ key: '', initials: '', error: '' });
-  const [inquiriesAccount, setInquiriesAccount] = useState<InquiriesAccountState>({
-    key: '',
-    items: [],
-    loaded: false,
-    error: '',
-  });
+  const [inquiriesAccount, setInquiriesAccount] = useState<AccountListState<Inquiry>>(emptyListState);
+  const [testDrivesAccount, setTestDrivesAccount] = useState<AccountListState<TestDrive>>(emptyListState);
+  const [noticesAccount, setNoticesAccount] = useState<AccountListState<Notice>>(emptyListState);
   const inquiriesSeqRef = useRef(0);
+  const testDrivesSeqRef = useRef(0);
+  const noticesSeqRef = useRef(0);
+  const vehiclesSeqRef = useRef(0);
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
     key: '',
     message: '',
@@ -690,28 +702,35 @@ export function CustomerPortal({
   const savedLoadError = isCustomer && savedAccount.key === accountKey ? savedAccount.error : '';
   const initials = isCustomer && identityAccount.key === accountKey ? identityAccount.initials : '';
   const identityError = isCustomer && identityAccount.key === accountKey ? identityAccount.error : '';
-  const inquiries = isCustomer && inquiriesAccount.key === accountKey ? inquiriesAccount.items : [];
-  const inquiriesLoaded = isCustomer && inquiriesAccount.key === accountKey && inquiriesAccount.loaded;
-  const inquiriesLoadError = isCustomer && inquiriesAccount.key === accountKey ? inquiriesAccount.error : '';
+  const inquiriesState = readListState(isCustomer, accountKey, inquiriesAccount);
+  const testDrivesState = readListState(isCustomer, accountKey, testDrivesAccount);
+  const noticesState = readListState(isCustomer, accountKey, noticesAccount);
   const actionError = actionErrorState.key === accountKey ? actionErrorState.message : '';
 
   useEffect(() => {
     let active = true;
-    api
-      .listVehicles()
-      .then((items) => {
-        if (!active) return;
-        setVehicles(items);
-        setVehiclesLoaded(true);
-      })
-      .catch((error: Error) => {
-        if (!active) return;
-        // Keep cached SSR vehicles on screen if background refresh fails.
-        if (!hasInitialVehicles) setVehicleLoadError(error.message);
-        setVehiclesLoaded(true);
-      });
+    const refreshVehicles = () => {
+      const seq = ++vehiclesSeqRef.current;
+      api
+        .listVehicles()
+        .then((items) => {
+          if (!active || vehiclesSeqRef.current !== seq) return;
+          setVehicles(items);
+          setVehicleLoadError('');
+          setVehiclesLoaded(true);
+        })
+        .catch((error: Error) => {
+          if (!active || vehiclesSeqRef.current !== seq) return;
+          // Keep cached SSR/live vehicles on screen if background refresh fails.
+          if (!hasInitialVehicles) setVehicleLoadError(error.message);
+          setVehiclesLoaded(true);
+        });
+    };
+    refreshVehicles();
+    const unsubscribe = api.subscribeTableChanges(['vehicles'], refreshVehicles, 'public-vehicles');
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [hasInitialVehicles]);
 
@@ -736,18 +755,43 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
-    const seq = ++inquiriesSeqRef.current;
-    syncCustomerInquiries(accountKey, seq, inquiriesSeqRef, () => active, setInquiriesAccount);
+    const isActive = () => active;
+    const refreshInquiries = () =>
+      syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, isActive, setInquiriesAccount);
+    const refreshTestDrives = () =>
+      syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, isActive, setTestDrivesAccount);
+    const refreshNotices = () =>
+      syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, isActive, setNoticesAccount);
+
+    refreshInquiries();
+    refreshTestDrives();
+    refreshNotices();
+
+    const unsubscribe = api.subscribeTableChanges(
+      ['inquiries_services', 'test_drives', 'notifications'],
+      (table) => {
+        if (table === 'inquiries_services') refreshInquiries();
+        else if (table === 'test_drives') refreshTestDrives();
+        else if (table === 'notifications') refreshNotices();
+      },
+      `customer-live-${accountKey}`,
+    );
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [isCustomer, accountKey]);
 
   useEffect(() => {
-    if (!isCustomer || page !== 'inquiries') return;
+    if (!isCustomer) return;
     let active = true;
-    const seq = ++inquiriesSeqRef.current;
-    syncCustomerInquiries(accountKey, seq, inquiriesSeqRef, () => active, setInquiriesAccount);
+    if (page === 'inquiries') {
+      syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, () => active, setInquiriesAccount);
+    } else if (page === 'test-drives') {
+      syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, () => active, setTestDrivesAccount);
+    } else if (page === 'notifications') {
+      syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, () => active, setNoticesAccount);
+    }
     return () => {
       active = false;
     };
@@ -791,7 +835,7 @@ export function CustomerPortal({
   }
 
   function chooseVehicle(vehicle: PortalVehicle, nextPage: CustomerPage) {
-    setSelected(vehicle);
+    setSelectedId(vehicle.id);
     setSelectedVariant(vehicle.variants[0] ?? '');
     if (nextPage === 'test-drive' && !isCustomer) {
       onSignIn();
@@ -905,7 +949,17 @@ export function CustomerPortal({
           vehicle={selectedVehicle}
           initialVariant={selectedVariant}
           isCustomer={isCustomer}
-          onComplete={() => setPage('test-drives')}
+          onComplete={() => {
+            syncAccountList(
+              api.listTestDrives,
+              accountKey,
+              ++testDrivesSeqRef.current,
+              testDrivesSeqRef,
+              () => true,
+              setTestDrivesAccount,
+            );
+            setPage('test-drives');
+          }}
         />
       );
     }
@@ -921,9 +975,15 @@ export function CustomerPortal({
         onRemoveSaved={toggleSaved}
         savedLoadError={savedLoadError}
         savedLoading={!savedLoaded}
-        inquiries={inquiries}
-        inquiriesLoaded={inquiriesLoaded}
-        inquiriesLoadError={inquiriesLoadError}
+        inquiries={inquiriesState.items}
+        inquiriesLoaded={inquiriesState.loaded}
+        inquiriesLoadError={inquiriesState.error}
+        testDrives={testDrivesState.items}
+        testDrivesLoaded={testDrivesState.loaded}
+        testDrivesLoadError={testDrivesState.error}
+        notices={noticesState.items}
+        noticesLoaded={noticesState.loaded}
+        noticesLoadError={noticesState.error}
         onInquiryCreated={(item) => {
           inquiriesSeqRef.current += 1;
           setInquiriesAccount((prev) => {

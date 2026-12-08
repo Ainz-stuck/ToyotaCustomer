@@ -34,6 +34,12 @@ export function AccountPage({
   inquiries,
   inquiriesLoaded,
   inquiriesLoadError,
+  testDrives,
+  testDrivesLoaded,
+  testDrivesLoadError,
+  notices,
+  noticesLoaded,
+  noticesLoadError,
   onInquiryCreated,
   initialInquiryVehicle = '',
   onProfileSaved,
@@ -49,13 +55,17 @@ export function AccountPage({
   inquiries: Inquiry[];
   inquiriesLoaded: boolean;
   inquiriesLoadError: string;
+  testDrives: TestDrive[];
+  testDrivesLoaded: boolean;
+  testDrivesLoadError: string;
+  notices: Notice[];
+  noticesLoaded: boolean;
+  noticesLoadError: string;
   onInquiryCreated: (item: Inquiry) => void;
   initialInquiryVehicle?: string;
   onProfileSaved: (profile: Profile) => void;
 }) {
   const [savedMessage, setSavedMessage] = useState('');
-  const [notices, setNotices] = useState<Notice[]>([]);
-  const [testDrives, setTestDrives] = useState<TestDrive[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
   const [msgIsError, setMsgIsError] = useState(false);
@@ -64,49 +74,18 @@ export function AccountPage({
   const [inquiryStatus, setInquiryStatus] = useState('All');
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [loadedPage, setLoadedPage] = useState<CustomerPage | null>(null);
 
   useEffect(() => {
+    if (page !== 'profile') return;
     let active = true;
-    if (page === 'notifications') {
-      api
-        .listNotifications()
-        .then((items) => {
-          if (active) {
-            setNotices(items);
-            setLoadedPage(page);
-          }
-        })
-        .catch((error: Error) => {
-          if (active) setLoadError(error.message);
-        });
-    }
-    if (page === 'test-drives') {
-      api
-        .listTestDrives()
-        .then((items) => {
-          if (active) {
-            setTestDrives(items);
-            setLoadedPage(page);
-          }
-        })
-        .catch((error: Error) => {
-          if (active) setLoadError(error.message);
-        });
-    }
-    if (page === 'profile') {
-      api
-        .getProfile()
-        .then((loadedProfile) => {
-          if (active) {
-            setProfile(loadedProfile);
-            setLoadedPage(page);
-          }
-        })
-        .catch((error: Error) => {
-          if (active) setLoadError(error.message);
-        });
-    }
+    api
+      .getProfile()
+      .then((loadedProfile) => {
+        if (active) setProfile(loadedProfile);
+      })
+      .catch((error: Error) => {
+        if (active) setLoadError(error.message);
+      });
     return () => {
       active = false;
     };
@@ -160,11 +139,11 @@ export function AccountPage({
           title="Notifications"
           subtitle="Stay updated with appointments, inquiries, and dealership announcements."
         />
-        {loadError ? (
+        {noticesLoadError ? (
           <p className="auth-alert" role="alert">
-            Could not load notifications: {loadError}
+            Could not load notifications: {noticesLoadError}
           </p>
-        ) : loadedPage !== page ? (
+        ) : !noticesLoaded ? (
           <p role="status">Loading notifications…</p>
         ) : (
           <>
@@ -202,11 +181,11 @@ export function AccountPage({
           title="My test drives"
           subtitle="Review your submitted test-drive requests."
         />
-        {loadError ? (
+        {testDrivesLoadError ? (
           <p className="auth-alert" role="alert">
-            Could not load test drives: {loadError}
+            Could not load test drives: {testDrivesLoadError}
           </p>
-        ) : loadedPage !== page ? (
+        ) : !testDrivesLoaded ? (
           <p role="status">Loading test drives…</p>
         ) : (
           <>

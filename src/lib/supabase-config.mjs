@@ -11,6 +11,27 @@ export function isMissingColumnError(error) {
   return error?.code === '42703' || error?.code === 'PGRST204';
 }
 
+export function createTableDebouncer(onFlush, delayMs = 300) {
+  const timers = new Map();
+  return {
+    trigger(table) {
+      const prev = timers.get(table);
+      if (prev) clearTimeout(prev);
+      timers.set(
+        table,
+        setTimeout(() => {
+          timers.delete(table);
+          onFlush(table);
+        }, delayMs),
+      );
+    },
+    clear() {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    },
+  };
+}
+
 export async function authenticateCustomer(
   request,
   { env, createClient },

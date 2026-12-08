@@ -3,6 +3,10 @@ export function getSupabaseConfig(
   key: string | undefined,
 ): { url: string; key: string } | null;
 export function isMissingColumnError(error: { code?: string } | null | undefined): boolean;
+export function createTableDebouncer(
+  onFlush: (table: string) => void,
+  delayMs?: number,
+): { trigger: (table: string) => void; clear: () => void };
 export function authenticateCustomer(
   request: Request,
   deps: { env: Record<string, string | undefined>; createClient: (...args: unknown[]) => unknown },
