@@ -1,18 +1,11 @@
 import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { authenticateCustomer, isMissingColumnError } from './supabase-config.mjs';
+import { authenticateCustomer } from './supabase-config.mjs';
 import { readBoundedJson } from './test-drive-validation.mjs';
-
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const RATE_LIMIT_MAX_SUBMISSIONS = 5;
 
 function result(errorOrBody, status) {
   return typeof errorOrBody === 'string'
     ? { status, body: { error: errorOrBody } }
     : { status, body: errorOrBody };
-}
-
-function escapeIlikeLiteral(value) {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 const authOptions = {
@@ -22,8 +15,6 @@ const authOptions = {
   lookupFailedMessage: 'Could not load your customer profile.',
   logLabel: 'Inquiry',
 };
-
-const selectColumns = 'id, vehicle_name, category, details, service_date, status, created_at';
 
 /** Handle authenticated POST /api/inquiries-services writes shared with Admin Dashboard. */
 export async function handleInquiriesServicesPost(request, deps) {
@@ -64,93 +55,14 @@ export async function handleInquiriesServicesPost(request, deps) {
     p_service_date: normalized.serviceDate,
   });
 
-  if (!rpcError) {
-    const allowed = typeof rpcData === 'boolean' ? rpcData : rpcData?.allowed;
-    if (allowed !== true) {
-      return result('Too many requests sent recently. Please wait a few minutes and try again.', 429);
-    }
-    const item = rpcData && typeof rpcData === 'object' && 'item' in rpcData ? rpcData.item : null;
-    return result(
-      {
-        item: item ?? {
-          id: crypto.randomUUID(),
-          vehicle_name: normalized.vehicleName,
-          category: normalized.category,
-          details: normalized.details,
-          service_date: normalized.serviceDate,
-          status: 'New',
-          created_at: new Date().toISOString(),
-        },
-      },
-      201,
-    );
-  }
-
-  if (rpcError.code !== '42883' && rpcError.code !== 'PGRST202') {
+  if (rpcError) {
     console.error('Inquiries & services RPC failed:', rpcError.code);
     return result('Could not save your inquiry or service request. Please try again.', 500);
   }
 
-  // Fallback for live DBs that have not executed supabase/inquiries-services.sql yet.
-  // Use GET (?select=id&limit=1) instead of HEAD so PostgREST keeps error codes like 42703 in the JSON body.
-  const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
-  let { count: recentCount, error: countError } = await service
-    .from('inquiries_services')
-    .select('id', { count: 'exact' })
-    .eq('customer_id', customer.id)
-    .gte('created_at', windowStart)
-    .limit(1);
-
-  if (isMissingColumnError(countError)) {
-    const verifiedEmail = user.email_confirmed_at ? (email ?? '') : '';
-    if (!verifiedEmail) {
-      return result('Verify your email before submitting inquiries and service requests.', 403);
-    }
-    ({ count: recentCount, error: countError } = await service
-      .from('inquiries_services')
-      .select('id', { count: 'exact' })
-      .gte('created_at', windowStart)
-      .ilike('email', escapeIlikeLiteral(verifiedEmail))
-      .limit(1));
-  }
-
-  if (countError) {
-    console.error('Inquiries & services rate-limit check failed:', countError.code);
-    return result('Inquiries and services are temporarily unavailable.', 503);
-  }
-  if ((recentCount ?? 0) >= RATE_LIMIT_MAX_SUBMISSIONS) {
+  if (rpcData?.allowed !== true) {
     return result('Too many requests sent recently. Please wait a few minutes and try again.', 429);
   }
 
-  const baseRow = {
-    customer_name: customerName,
-    vehicle_name: normalized.vehicleName,
-    category: normalized.category,
-    details: normalized.details,
-    email,
-    phone,
-    service_date: normalized.serviceDate,
-    status: 'New',
-  };
-
-  let { data: insertedRow, error: insertError } = await service
-    .from('inquiries_services')
-    .insert({ customer_id: customer.id, ...baseRow })
-    .select(selectColumns)
-    .single();
-
-  if (isMissingColumnError(insertError)) {
-    ({ data: insertedRow, error: insertError } = await service
-      .from('inquiries_services')
-      .insert(baseRow)
-      .select(selectColumns)
-      .single());
-  }
-
-  if (insertError) {
-    console.error('Inquiries & services insert failed:', insertError.code);
-    return result('Could not save your inquiry or service request. Please try again.', 500);
-  }
-
-  return result({ item: insertedRow }, 201);
+  return result({ item: rpcData.item }, 201);
 }

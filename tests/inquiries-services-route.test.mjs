@@ -11,10 +11,8 @@ const validEnv = {
 function makeClient({
   user = { id: 'user-1', email: 'aiko@example.com', email_confirmed_at: '2026-12-01T00:00:00Z' },
   customer = { id: 'cust-1', first_name: 'Aiko', last_name: 'Sato', email: 'aiko@example.com', phone: '+63 900' },
-  missingRpc = false,
   rpcAllowed = true,
-  missingCustomerIdColumn = false,
-  recentCount = 0,
+  rpcError = null,
   inserted = [],
 } = {}) {
   return (_url, key) => ({
@@ -25,9 +23,7 @@ function makeClient({
           : { data: { user: null }, error: new Error('invalid token') },
     },
     rpc: async (_fn, args) => {
-      if (missingRpc || missingCustomerIdColumn) {
-        return { data: null, error: { code: 'PGRST202' } };
-      }
+      if (rpcError) return { data: null, error: rpcError };
       if (!rpcAllowed) return { data: { allowed: false, item: null }, error: null };
       const item = {
         id: 'row-rpc-1',
@@ -47,64 +43,13 @@ function makeClient({
       });
       return { data: { allowed: true, item }, error: null };
     },
-    from: (table) => {
-      let hasCustomerIdFilter = false;
-      let isCountQuery = false;
-      let usedHead = false;
-      let lastInserted = null;
-      const runQuery = () => {
-        if (missingCustomerIdColumn && hasCustomerIdFilter) {
-          // HTTP HEAD responses have no body, so PostgREST clients lose error.code.
-          return { data: null, count: null, error: { code: usedHead ? undefined : '42703' } };
-        }
-        if (isCountQuery) {
-          return { data: [], count: recentCount, error: null };
-        }
-        return { data: [], count: null, error: null };
-      };
-      const chain = {
-        select: (_columns, opts) => {
-          isCountQuery = opts?.count === 'exact';
-          usedHead = Boolean(opts?.head);
-          return chain;
-        },
-        eq: (column) => {
-          if (table === 'inquiries_services' && column === 'customer_id') hasCustomerIdFilter = true;
-          return chain;
-        },
-        gte: () => chain,
-        limit: () => chain,
-        ilike: () => chain,
-        maybeSingle: async () => ({ data: customer, error: null }),
-        single: async () => {
-          if (missingCustomerIdColumn && lastInserted && 'customer_id' in lastInserted) {
-            return { data: null, error: { code: 'PGRST204' } };
-          }
-          if (lastInserted) {
-            inserted.push(lastInserted);
-            return {
-              data: {
-                id: 'row-fallback-1',
-                vehicle_name: lastInserted.vehicle_name,
-                category: lastInserted.category,
-                details: lastInserted.details,
-                service_date: lastInserted.service_date,
-                status: lastInserted.status,
-                created_at: '2026-12-07T08:00:00Z',
-              },
-              error: null,
-            };
-          }
-          return { data: null, error: null };
-        },
-        then: (resolve) => resolve(runQuery()),
-        insert: (payload) => {
-          lastInserted = payload;
-          return chain;
-        },
-      };
-      return chain;
-    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: customer, error: null }),
+        }),
+      }),
+    }),
   });
 }
 
@@ -157,29 +102,7 @@ test('validates payload and returns created item from submit_inquiry_service RPC
   assert.equal(inserted[0].status, 'New');
 });
 
-test('falls back cleanly on POST when customer_id column is missing (PGRST204)', async () => {
-  const inserted = [];
-  const postRes = await handleInquiriesServicesPost(
-    new Request('https://shop.example/api/inquiries-services', {
-      method: 'POST',
-      headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        vehicleName: 'Toyota Fortuner GR-S',
-        category: 'Service & repair',
-        details: 'Transmission Issues on my car',
-        serviceDate: '2026-12-09',
-      }),
-    }),
-    { env: validEnv, createClient: makeClient({ missingCustomerIdColumn: true, inserted }) },
-  );
-  assert.equal(postRes.status, 201);
-  assert.equal(postRes.body.item.id, 'row-fallback-1');
-  assert.equal(inserted.length, 1);
-  assert.equal('customer_id' in inserted[0], false);
-  assert.equal(inserted[0].email, 'aiko@example.com');
-});
-
-test('rate-limits excessive POSTs on RPC, fallback, and unverified fallback accounts', async () => {
+test('rate-limits excessive POSTs and surfaces RPC failures cleanly', async () => {
   const rpcRateLimited = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
       method: 'POST',
@@ -194,7 +117,7 @@ test('rate-limits excessive POSTs on RPC, fallback, and unverified fallback acco
   );
   assert.equal(rpcRateLimited.status, 429);
 
-  const fallbackRateLimited = await handleInquiriesServicesPost(
+  const rpcFailed = await handleInquiriesServicesPost(
     new Request('https://shop.example/api/inquiries-services', {
       method: 'POST',
       headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
@@ -204,28 +127,7 @@ test('rate-limits excessive POSTs on RPC, fallback, and unverified fallback acco
         details: 'Availability check',
       }),
     }),
-    { env: validEnv, createClient: makeClient({ missingRpc: true, recentCount: 5 }) },
+    { env: validEnv, createClient: makeClient({ rpcError: { code: 'PGRST202' } }) },
   );
-  assert.equal(fallbackRateLimited.status, 429);
-
-  const unverifiedFallback = await handleInquiriesServicesPost(
-    new Request('https://shop.example/api/inquiries-services', {
-      method: 'POST',
-      headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        vehicleName: 'Toyota Vios',
-        category: 'Car inquiry',
-        details: 'Availability check',
-      }),
-    }),
-    {
-      env: validEnv,
-      createClient: makeClient({
-        user: { id: 'u-unv', email: 'unverified@example.com', email_confirmed_at: null },
-        customer: { id: 'c-unv', first_name: '', last_name: '', email: '', phone: '' },
-        missingCustomerIdColumn: true,
-      }),
-    },
-  );
-  assert.equal(unverifiedFallback.status, 403);
+  assert.equal(rpcFailed.status, 500);
 });

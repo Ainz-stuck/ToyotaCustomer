@@ -56,28 +56,21 @@ test('parses bearer headers and rejects non-bearer schemes', () => {
   assert.equal(parseBearerToken('Basic invalid-token').invalid, true);
 });
 
-test('fresh and upgrade schemas remove the direct customer inquiry policy', async () => {
+test('fresh and upgrade schemas remove legacy inquiries and enforce inquiries_services RPC security', async () => {
   const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
   const hardening = await readFile(new URL('../supabase/hardening.sql', import.meta.url), 'utf8');
   const lineup = await readFile(new URL('../supabase/toyota-lineup.sql', import.meta.url), 'utf8');
-  assert.doesNotMatch(schema, /create policy "own inquiries create"/i);
-  assert.match(hardening, /drop policy if exists "own inquiries create" on public\.inquiries/i);
-  assert.match(schema, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
-  assert.match(hardening, /create or replace function public\.create_customer_inquiry[\s\S]*?security definer[\s\S]*?auth\.uid\(\).*?Authentication required/i);
-  for (const sql of [schema, hardening]) {
-    assert.match(sql, /p_subject is null or char_length\(btrim\(p_subject\)\) not between 1 and 120/i);
-    assert.match(sql, /vehicles_price_nonnegative/i);
-    assert.match(sql, /inquiries_subject_length_check/i);
-  }
+  assert.doesNotMatch(schema, /create table public\.inquiries\b/i);
+  assert.doesNotMatch(schema, /create_customer_inquiry/i);
+  assert.match(hardening, /drop function if exists public\.create_customer_inquiry/i);
+  assert.match(schema, /vehicles_price_nonnegative/i);
+  assert.match(hardening, /vehicles_price_nonnegative/i);
   assert.match(schema, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
   assert.match(hardening, /staff_email_lower_key on public\.staff \(lower\(email\)\)/i);
   assert.match(lineup, /vehicles_catalog_source_check/i);
   assert.match(lineup, /vehicles_spec_source_check/i);
   assert.match(lineup, /spec_source = coalesce\(v\.spec_source, l\.catalog_source\)/i);
   assert.doesNotMatch(lineup, /and v\.trim_level is null/i);
-  for (const sql of [schema, hardening]) {
-    assert.match(sql, /replace\(format\('%5s', nextval\('public\.inquiry_seq'\)::text\), ' ', '0'\)/i);
-  }
   const inquiriesServices = await readFile(new URL('../supabase/inquiries-services.sql', import.meta.url), 'utf8');
   for (const sql of [schema, inquiriesServices]) {
     assert.match(sql, /create or replace function public\.submit_inquiry_service[\s\S]*?returns jsonb[\s\S]*?security invoker[\s\S]*?pg_advisory_xact_lock/i);
@@ -89,8 +82,6 @@ test('fresh and upgrade schemas remove the direct customer inquiry policy', asyn
   }
   assert.match(schema, /'inquiries_services'[\s\S]*?create policy "staff full access" on public\.%I[\s\S]*?is_staff\(\)/i);
   assert.match(inquiriesServices, /create policy staff_full_access\s+on public\.inquiries_services[\s\S]*?is_(?:active_)?staff\(\)/i);
-  assert.doesNotMatch(schema, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
-  assert.doesNotMatch(hardening, /grant execute on function public\.create_customer_inquiry[\s\S]*?to authenticated/i);
   assert.doesNotMatch(schema, /create_customer_inquiry_service/i);
   assert.match(inquiriesServices, /drop function if exists public\.create_customer_inquiry_service/i);
 });

@@ -233,32 +233,6 @@ begin
 end
 $$;
 
--- ---------- inquiries (customer <-> dealership conversations) ----------
-create sequence public.inquiry_seq;
-create table public.inquiries (
-  id          uuid primary key default gen_random_uuid(),
-  reference   text not null unique
-              default ('INQ-' || extract(year from now())::int || '-' || replace(format('%5s', nextval('public.inquiry_seq')::text), ' ', '0')),
-  customer_id uuid not null references public.customers(id) on delete cascade,
-  vehicle_id  uuid references public.vehicles(id) on delete set null,
-  subject     text constraint inquiries_subject_length_check
-              check (subject is null or char_length(btrim(subject)) between 1 and 120),
-  status      text not null default 'Pending' check (status in ('Pending','Responded','Closed')),
-  created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
-);
-create index inquiries_customer_created_idx on public.inquiries (customer_id, created_at desc);
-create index inquiries_vehicle_id_idx       on public.inquiries (vehicle_id);
-create table public.inquiry_messages (
-  id         uuid primary key default gen_random_uuid(),
-  inquiry_id uuid not null references public.inquiries(id) on delete cascade,
-  sender     text not null check (sender in ('customer','staff')),
-  sender_id  uuid default auth.uid(),
-  body       text not null check (length(body) between 1 and 4000),
-  created_at timestamptz not null default now()
-);
-create index inquiry_messages_inquiry_created_idx on public.inquiry_messages (inquiry_id, created_at asc);
-
 -- ---------- inquiries & services (shared queue with admin dashboard) ----------
 create table public.inquiries_services (
   id            uuid primary key default gen_random_uuid(),
@@ -346,7 +320,6 @@ create trigger t_upd before update on public.customers  for each row execute fun
 create trigger t_upd before update on public.vehicles   for each row execute function public.set_updated_at();
 create trigger t_upd before update on public.units      for each row execute function public.set_updated_at();
 create trigger t_upd before update on public.test_drives for each row execute function public.set_updated_at();
-create trigger t_upd before update on public.inquiries  for each row execute function public.set_updated_at();
 
 -- ---------- customer notifications ----------
 create or replace function public.notify_test_drive() returns trigger
@@ -366,23 +339,6 @@ begin
 end $$;
 create trigger td_notify after insert or update on public.test_drives
   for each row execute function public.notify_test_drive();
-
-create or replace function public.on_staff_reply() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare cid uuid;
-begin
-  if new.sender <> 'staff' then
-    update public.inquiries set status = 'Pending', updated_at = now() where id = new.inquiry_id;
-    return new;
-  end if;
-  update public.inquiries set status = 'Responded', updated_at = now()
-    where id = new.inquiry_id returning customer_id into cid;
-  insert into public.notifications (customer_id, title, body)
-    values (cid, 'New response to your inquiry', 'Review the latest update in your Toyota customer account.');
-  return new;
-end $$;
-create trigger msg_after after insert on public.inquiry_messages
-  for each row execute function public.on_staff_reply();
 
 -- ---------- account linking (runs when auth users are created / confirm email) ----------
 create or replace function public.handle_new_user() returns trigger
@@ -429,8 +385,6 @@ alter table public.vehicles         enable row level security;
 alter table public.units            enable row level security;
 alter table public.sales            enable row level security;
 alter table public.test_drives      enable row level security;
-alter table public.inquiries        enable row level security;
-alter table public.inquiry_messages enable row level security;
 alter table public.inquiries_services enable row level security;
 alter table public.saved_vehicles   enable row level security;
 alter table public.notifications    enable row level security;
@@ -443,7 +397,7 @@ create policy "public can view published vehicles" on public.vehicles for select
 do $$
 declare t text;
 begin
-  foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries','inquiry_messages','inquiries_services','notifications'] loop
+  foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries_services','notifications'] loop
     execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
   end loop;
 end $$;
@@ -465,44 +419,6 @@ create policy "own profile update" on public.customers for update to authenticat
 -- Test-drive requests are written only by the server after auth and rate-limit checks.
 create policy "own test drives" on public.test_drives for select to authenticated
   using (customer_id = (select public.my_customer_id()));
-
--- inquiries + messages: own only
-create policy "own inquiries read"   on public.inquiries for select to authenticated using (customer_id = (select public.my_customer_id()));
-create policy "own messages read" on public.inquiry_messages for select to authenticated
-  using (exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())));
-create policy "own messages send" on public.inquiry_messages for insert to authenticated
-  with check (sender = 'customer' and sender_id = (select auth.uid())
-              and exists (select 1 from public.inquiries i where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())));
-
-create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_customer_id uuid := public.my_customer_id();
-  v_inquiry_id uuid;
-begin
-  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
-  if v_customer_id is null then raise exception 'Customer profile not found'; end if;
-  if p_subject is null or char_length(btrim(p_subject)) not between 1 and 120 then
-    raise exception 'Subject must be between 1 and 120 characters';
-  end if;
-  if p_body is null or char_length(p_body) not between 1 and 4000 then
-    raise exception 'Message must be between 1 and 4000 characters';
-  end if;
-
-  insert into public.inquiries (customer_id, vehicle_id, subject)
-  values (v_customer_id, p_vehicle_id, btrim(p_subject))
-  returning id into v_inquiry_id;
-
-  insert into public.inquiry_messages (inquiry_id, sender, sender_id, body)
-  values (v_inquiry_id, 'customer', (select auth.uid()), p_body);
-
-  return v_inquiry_id;
-end
-$$;
 
 drop function if exists public.submit_inquiry_service(uuid, text, text, text, text, text, text, date);
 create or replace function public.submit_inquiry_service(
@@ -600,10 +516,8 @@ revoke all on public.activity_log from authenticated;
 grant select on public.activity_log to authenticated;
 revoke all on table public.test_drive_rate_limits from public, anon, authenticated;
 grant all on table public.test_drive_rate_limits to service_role;
-grant usage on sequence public.inquiry_seq to authenticated;
 revoke all on function public.consume_test_drive_rate_limit(text, text) from public, anon, authenticated;
 grant execute on function public.consume_test_drive_rate_limit(text, text) to service_role;
-revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon, authenticated;
 revoke all on table public.inquiries_services from anon;
 grant select, insert, update, delete on table public.inquiries_services to authenticated;
 revoke all on function public.submit_inquiry_service(uuid, text, text, text, text, text, text, date) from public, anon, authenticated;
@@ -619,13 +533,11 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 revoke all on function public.link_confirmed_user() from public, anon, authenticated;
 revoke all on function public.log_activity() from public, anon, authenticated;
 revoke all on function public.notify_test_drive() from public, anon, authenticated;
-revoke all on function public.on_staff_reply() from public, anon, authenticated;
 
 -- =====================================================================
 -- Realtime + vehicle photo storage
 -- =====================================================================
-alter publication supabase_realtime add table public.test_drives, public.inquiries,
-  public.inquiry_messages, public.inquiries_services, public.notifications;
+alter publication supabase_realtime add table public.test_drives, public.inquiries_services, public.notifications;
 
 insert into storage.buckets (id, name, public) values ('vehicle-images', 'vehicle-images', true)
   on conflict (id) do nothing;

@@ -36,9 +36,6 @@ create index if not exists sales_customer_id_idx on public.sales (customer_id);
 create index if not exists sales_vehicle_id_idx on public.sales (vehicle_id);
 create index if not exists test_drives_customer_created_idx on public.test_drives (customer_id, created_at desc);
 create index if not exists test_drives_vehicle_id_idx on public.test_drives (vehicle_id);
-create index if not exists inquiries_customer_created_idx on public.inquiries (customer_id, created_at desc);
-create index if not exists inquiries_vehicle_id_idx on public.inquiries (vehicle_id);
-create index if not exists inquiry_messages_inquiry_created_idx on public.inquiry_messages (inquiry_id, created_at asc);
 create index if not exists saved_vehicles_vehicle_id_idx on public.saved_vehicles (vehicle_id);
 create index if not exists notifications_customer_created_idx on public.notifications (customer_id, created_at desc);
 
@@ -67,25 +64,12 @@ begin
     alter table public.vehicles
       add constraint vehicles_price_nonnegative check (price is null or price >= 0) not valid;
   end if;
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.inquiries'::regclass and conname = 'inquiries_subject_length_check'
-  ) then
-    alter table public.inquiries
-      add constraint inquiries_subject_length_check
-      check (subject is null or char_length(btrim(subject)) between 1 and 120) not valid;
-  end if;
 end $$;
 
 alter table public.vehicles validate constraint vehicles_price_nonnegative;
-alter table public.inquiries validate constraint inquiries_subject_length_check;
-alter table public.inquiries alter column reference
-  set default ('INQ-' || extract(year from now())::int || '-' || replace(format('%5s', nextval('public.inquiry_seq')::text), ' ', '0'));
 
 drop policy if exists "request test drive" on public.test_drives;
 revoke insert on public.test_drives from anon;
-
-drop policy if exists "own inquiries create" on public.inquiries;
 
 drop policy if exists "own profile read" on public.customers;
 create policy "own profile read" on public.customers for select to authenticated
@@ -98,25 +82,6 @@ create policy "own profile update" on public.customers for update to authenticat
 drop policy if exists "own test drives" on public.test_drives;
 create policy "own test drives" on public.test_drives for select to authenticated
   using (customer_id = (select public.my_customer_id()));
-
-drop policy if exists "own inquiries read" on public.inquiries;
-create policy "own inquiries read" on public.inquiries for select to authenticated
-  using (customer_id = (select public.my_customer_id()));
-
-drop policy if exists "own messages read" on public.inquiry_messages;
-create policy "own messages read" on public.inquiry_messages for select to authenticated
-  using (exists (
-    select 1 from public.inquiries i
-    where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())
-  ));
-
-drop policy if exists "own messages send" on public.inquiry_messages;
-create policy "own messages send" on public.inquiry_messages for insert to authenticated
-  with check (sender = 'customer' and sender_id = (select auth.uid())
-              and exists (
-                select 1 from public.inquiries i
-                where i.id = inquiry_id and i.customer_id = (select public.my_customer_id())
-              ));
 
 drop policy if exists "own saved" on public.saved_vehicles;
 create policy "own saved" on public.saved_vehicles for all to authenticated
@@ -150,10 +115,9 @@ create trigger notifications_protect before update on public.notifications
 do $$
 declare t text;
 begin
-  foreach t in array array['inquiries','inquiry_messages','notifications'] loop
-    execute format('drop policy if exists "staff full access" on public.%I', t);
-    execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
-  end loop;
+  drop policy if exists "staff full access" on public.notifications;
+  create policy "staff full access" on public.notifications for all to authenticated
+    using ((select public.is_staff())) with check ((select public.is_staff()));
 
   if to_regprocedure('private.is_active_staff()') is null then
     foreach t in array array['customers','vehicles','units','sales','test_drives'] loop
@@ -181,37 +145,17 @@ create policy "staff manage vehicle images" on storage.objects for all to authen
   using (bucket_id = 'vehicle-images' and (select public.is_staff()))
   with check (bucket_id = 'vehicle-images' and (select public.is_staff()));
 
-create or replace function public.create_customer_inquiry(p_vehicle_id uuid, p_subject text, p_body text)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_customer_id uuid := public.my_customer_id();
-  v_inquiry_id uuid;
+drop function if exists public.create_customer_inquiry(uuid, text, text);
+do $$
 begin
-  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
-  if v_customer_id is null then raise exception 'Customer profile not found'; end if;
-  if p_subject is null or char_length(btrim(p_subject)) not between 1 and 120 then
-    raise exception 'Subject must be between 1 and 120 characters';
+  if to_regclass('public.inquiries') is not null
+     and not exists (select 1 from public.inquiries limit 1) then
+    drop table if exists public.inquiry_messages;
+    drop table if exists public.inquiries;
+    drop sequence if exists public.inquiry_seq;
+    drop function if exists public.on_staff_reply();
   end if;
-  if p_body is null or char_length(p_body) not between 1 and 4000 then
-    raise exception 'Message must be between 1 and 4000 characters';
-  end if;
-
-  insert into public.inquiries (customer_id, vehicle_id, subject)
-  values (v_customer_id, p_vehicle_id, btrim(p_subject))
-  returning id into v_inquiry_id;
-
-  insert into public.inquiry_messages (inquiry_id, sender, sender_id, body)
-  values (v_inquiry_id, 'customer', (select auth.uid()), p_body);
-
-  return v_inquiry_id;
-end
-$$;
-
-revoke all on function public.create_customer_inquiry(uuid, text, text) from public, anon, authenticated;
+end $$;
 
 alter function public.set_updated_at() set search_path = '';
 alter function public.protect_customer_columns() set search_path = '';
@@ -226,6 +170,5 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 revoke all on function public.link_confirmed_user() from public, anon, authenticated;
 revoke all on function public.log_activity() from public, anon, authenticated;
 revoke all on function public.notify_test_drive() from public, anon, authenticated;
-revoke all on function public.on_staff_reply() from public, anon, authenticated;
 
 commit;

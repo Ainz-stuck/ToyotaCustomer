@@ -34,4 +34,4 @@ Database policy checks are in `supabase/tests/security.test.sql`; run them with 
 - `src/components/CustomerPortal.tsx`, `AuthFlow.tsx`: the Figma screens
 
 ## Not built yet
-Inquiry conversation view (replies), mark-notification-as-read, and test-drive form prefill from profile.
+Mark-notification-as-read UI action and test-drive form prefill from profile.
