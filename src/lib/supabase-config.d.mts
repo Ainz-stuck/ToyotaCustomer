@@ -2,6 +2,7 @@ export function getSupabaseConfig(
   url: string | undefined,
   key: string | undefined,
 ): { url: string; key: string } | null;
+export function getSupabaseRestHeaders(key: string): Record<string, string>;
 export function isMissingColumnError(error: { code?: string } | null | undefined): boolean;
 export function createTableDebouncer(
   onFlush: (table: string) => void,

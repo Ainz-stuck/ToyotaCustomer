@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import grSupraShowroom from '../../public/images/gr-supra-showroom.jpg';
-import { api, type Inquiry, type Notice, type PortalVehicle, type TestDrive } from '../lib/api';
+import { api, type Inquiry, type Notice, type PortalVehicle, type Profile, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME } from '../lib/config';
 import {
   CtaPill,
@@ -681,17 +681,20 @@ export function CustomerPortal({
     loaded: boolean;
     error: string;
   }>({ key: '', ids: [], loaded: false, error: '' });
-  const [identityAccount, setIdentityAccount] = useState<{
+  const [profileAccount, setProfileAccount] = useState<{
     key: string;
-    initials: string;
+    profile: Profile | null;
+    loaded: boolean;
     error: string;
-  }>({ key: '', initials: '', error: '' });
+  }>({ key: '', profile: null, loaded: false, error: '' });
   const [inquiriesAccount, setInquiriesAccount] = useState<AccountListState<Inquiry>>(emptyListState);
   const [testDrivesAccount, setTestDrivesAccount] = useState<AccountListState<TestDrive>>(emptyListState);
   const [noticesAccount, setNoticesAccount] = useState<AccountListState<Notice>>(emptyListState);
   const inquiriesSeqRef = useRef(0);
   const testDrivesSeqRef = useRef(0);
   const noticesSeqRef = useRef(0);
+  const savedSeqRef = useRef(0);
+  const profileSeqRef = useRef(0);
   const vehiclesSeqRef = useRef(0);
   const hasVehiclesRef = useRef(hasInitialVehicles);
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
@@ -701,8 +704,10 @@ export function CustomerPortal({
   const savedIds = isCustomer && savedAccount.key === accountKey ? savedAccount.ids : [];
   const savedLoaded = isCustomer && savedAccount.key === accountKey && savedAccount.loaded;
   const savedLoadError = isCustomer && savedAccount.key === accountKey ? savedAccount.error : '';
-  const initials = isCustomer && identityAccount.key === accountKey ? identityAccount.initials : '';
-  const identityError = isCustomer && identityAccount.key === accountKey ? identityAccount.error : '';
+  const profile = isCustomer && profileAccount.key === accountKey ? profileAccount.profile : null;
+  const profileLoaded = isCustomer && profileAccount.key === accountKey && profileAccount.loaded;
+  const identityError = isCustomer && profileAccount.key === accountKey ? profileAccount.error : '';
+  const initials = ((profile?.firstName[0] ?? '') + (profile?.lastName[0] ?? '')).toUpperCase();
   const inquiriesState = readListState(isCustomer, accountKey, inquiriesAccount);
   const testDrivesState = readListState(isCustomer, accountKey, testDrivesAccount);
   const noticesState = readListState(isCustomer, accountKey, noticesAccount);
@@ -728,7 +733,7 @@ export function CustomerPortal({
           setVehiclesLoaded(true);
         });
     };
-    refreshVehicles();
+    if (!hasInitialVehicles) refreshVehicles();
     const unsubscribe = api.subscribeTableChanges(['vehicles'], refreshVehicles, 'public-vehicles');
     return () => {
       active = false;
@@ -739,14 +744,15 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
+    const seq = ++savedSeqRef.current;
     api
       .listSaved()
       .then((items) => {
-        if (!active) return;
+        if (!active || savedSeqRef.current !== seq) return;
         setSavedAccount({ key: accountKey, ids: items, loaded: true, error: '' });
       })
       .catch((error: Error) => {
-        if (!active) return;
+        if (!active || savedSeqRef.current !== seq) return;
         setSavedAccount({ key: accountKey, ids: [], loaded: true, error: error.message });
       });
     return () => {
@@ -793,6 +799,24 @@ export function CustomerPortal({
       syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, () => active, setTestDrivesAccount);
     } else if (page === 'notifications') {
       syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, () => active, setNoticesAccount);
+    } else if (page === 'profile') {
+      const seq = ++profileSeqRef.current;
+      api
+        .getProfile()
+        .then((loadedProfile) => {
+          if (active && profileSeqRef.current === seq) {
+            setProfileAccount({ key: accountKey, profile: loadedProfile, loaded: true, error: '' });
+          }
+        })
+        .catch((error: Error) => {
+          if (!active || profileSeqRef.current !== seq) return;
+          setProfileAccount((prev) => ({
+            key: accountKey,
+            profile: prev.key === accountKey ? prev.profile : null,
+            loaded: true,
+            error: prev.key === accountKey && prev.profile ? '' : error.message,
+          }));
+        });
     }
     return () => {
       active = false;
@@ -805,19 +829,22 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
+    const seq = ++profileSeqRef.current;
     api
       .getProfile()
       .then((p) => {
-        if (!active) return;
-        setIdentityAccount({
-          key: accountKey,
-          initials: ((p.firstName[0] ?? '') + (p.lastName[0] ?? '')).toUpperCase(),
-          error: '',
-        });
+        if (active && profileSeqRef.current === seq) {
+          setProfileAccount({ key: accountKey, profile: p, loaded: true, error: '' });
+        }
       })
       .catch((error: Error) => {
-        if (!active) return;
-        setIdentityAccount({ key: accountKey, initials: '', error: error.message });
+        if (!active || profileSeqRef.current !== seq) return;
+        setProfileAccount((prev) => ({
+          key: accountKey,
+          profile: prev.key === accountKey ? prev.profile : null,
+          loaded: true,
+          error: prev.key === accountKey && prev.profile ? '' : error.message,
+        }));
       });
     return () => {
       active = false;
@@ -853,6 +880,7 @@ export function CustomerPortal({
       return;
     }
     const on = !savedIds.includes(id);
+    savedSeqRef.current += 1;
     setActionErrorState({ key: accountKey, message: '' });
     setSavedAccount((prev) => {
       const current = prev.key === accountKey ? prev.ids : [];
@@ -993,6 +1021,9 @@ export function CustomerPortal({
         notices={noticesState.items}
         noticesLoaded={noticesState.loaded}
         noticesLoadError={noticesState.error}
+        profile={profile}
+        profileLoaded={profileLoaded}
+        profileLoadError={identityError}
         onInquiryCreated={(item) => {
           inquiriesSeqRef.current += 1;
           setInquiriesAccount((prev) => {
@@ -1006,13 +1037,15 @@ export function CustomerPortal({
           });
         }}
         initialInquiryVehicle={inquiryVehicle}
-        onProfileSaved={(saved) =>
-          setIdentityAccount({
+        onProfileSaved={(saved) => {
+          profileSeqRef.current += 1;
+          setProfileAccount({
             key: accountKey,
-            initials: ((saved.firstName[0] ?? '') + (saved.lastName[0] ?? '')).toUpperCase(),
+            profile: saved,
+            loaded: true,
             error: '',
-          })
-        }
+          });
+        }}
       />
     );
   } else if (page === 'help') {

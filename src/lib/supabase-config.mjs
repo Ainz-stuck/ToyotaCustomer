@@ -7,6 +7,12 @@ export function getSupabaseConfig(url, key) {
   return url && key ? { url, key } : null;
 }
 
+export function getSupabaseRestHeaders(key) {
+  return key.startsWith('sb_publishable_')
+    ? { apikey: key }
+    : { apikey: key, Authorization: `Bearer ${key}` };
+}
+
 export function isMissingColumnError(error) {
   return error?.code === '42703' || error?.code === 'PGRST204';
 }

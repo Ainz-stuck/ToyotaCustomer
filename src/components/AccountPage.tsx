@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   api,
   type Inquiry,
@@ -40,6 +40,9 @@ export function AccountPage({
   notices,
   noticesLoaded,
   noticesLoadError,
+  profile,
+  profileLoaded,
+  profileLoadError,
   onInquiryCreated,
   initialInquiryVehicle = '',
   onProfileSaved,
@@ -61,35 +64,20 @@ export function AccountPage({
   notices: Notice[];
   noticesLoaded: boolean;
   noticesLoadError: string;
+  profile: Profile | null;
+  profileLoaded: boolean;
+  profileLoadError: string;
   onInquiryCreated: (item: Inquiry) => void;
   initialInquiryVehicle?: string;
   onProfileSaved: (profile: Profile) => void;
 }) {
   const [savedMessage, setSavedMessage] = useState('');
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState('');
   const [msgIsError, setMsgIsError] = useState(false);
   const [inquirySubmitting, setInquirySubmitting] = useState(false);
   const [inquiryQuery, setInquiryQuery] = useState('');
   const [inquiryStatus, setInquiryStatus] = useState('All');
   const [profileSubmitting, setProfileSubmitting] = useState(false);
-  const [loadError, setLoadError] = useState('');
-
-  useEffect(() => {
-    if (page !== 'profile') return;
-    let active = true;
-    api
-      .getProfile()
-      .then((loadedProfile) => {
-        if (active) setProfile(loadedProfile);
-      })
-      .catch((error: Error) => {
-        if (active) setLoadError(error.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [page]);
 
   if (page === 'saved') {
     const savedVehicles = vehicles.filter((vehicle) => savedIds.includes(vehicle.id));
@@ -418,12 +406,16 @@ export function AccountPage({
           title="My account & profile"
           subtitle="Manage personal information, account security, and communication preferences."
         />
-        {loadError ? (
+        {profileLoadError ? (
           <p className="auth-alert" role="alert">
-            Could not load your profile: {loadError}
+            Could not load your profile: {profileLoadError}
           </p>
-        ) : (
+        ) : !profileLoaded ? (
           <p role="status">Loading your profile…</p>
+        ) : (
+          <p className="auth-alert" role="alert">
+            Could not load your profile.
+          </p>
         )}
       </div>
     );
@@ -472,7 +464,6 @@ export function AccountPage({
               setProfileSubmitting(true);
               try {
                 await api.saveProfile(nextProfile);
-                setProfile(nextProfile);
                 onProfileSaved(nextProfile);
                 setSavedMessage('Profile changes saved');
               } catch (err) {

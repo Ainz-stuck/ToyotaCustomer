@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   createTableDebouncer,
   getSupabaseConfig,
+  getSupabaseRestHeaders,
   subscribeSupabaseTables,
 } from '../src/lib/supabase-config.mjs';
 
@@ -14,6 +15,16 @@ test('demo mode requires both Supabase values to be unset', () => {
   });
   assert.throws(() => getSupabaseConfig('https://example.supabase.co', undefined), /Set both/);
   assert.throws(() => getSupabaseConfig(undefined, 'anon-key'), /Set both/);
+});
+
+test('getSupabaseRestHeaders omits Authorization Bearer for sb_publishable_ keys', () => {
+  assert.deepEqual(getSupabaseRestHeaders('sb_publishable_abc123'), {
+    apikey: 'sb_publishable_abc123',
+  });
+  assert.deepEqual(getSupabaseRestHeaders('eyJhbGciOiJIUzI1NiJ9.payload.sig'), {
+    apikey: 'eyJhbGciOiJIUzI1NiJ9.payload.sig',
+    Authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig',
+  });
 });
 
 test('createTableDebouncer coalesces rapid bursts per table and supports clear()', async () => {

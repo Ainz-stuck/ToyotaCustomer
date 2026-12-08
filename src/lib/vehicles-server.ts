@@ -1,5 +1,5 @@
 import { cacheLife } from 'next/cache';
-import { getSupabaseConfig } from './supabase-config.mjs';
+import { getSupabaseConfig, getSupabaseRestHeaders } from './supabase-config.mjs';
 import {
   mapPublicVehicleRow,
   type PortalVehicle,
@@ -22,10 +22,7 @@ export async function getInitialVehicles(): Promise<PortalVehicle[]> {
   const response = await fetch(
     `${config.url}/rest/v1/public_vehicles?select=*&order=model.asc`,
     {
-      headers: {
-        apikey: config.key,
-        Authorization: `Bearer ${config.key}`,
-      },
+      headers: getSupabaseRestHeaders(config.key),
       signal: AbortSignal.timeout(4000),
     },
   );
