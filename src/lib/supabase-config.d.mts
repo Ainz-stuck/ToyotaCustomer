@@ -7,6 +7,13 @@ export function createTableDebouncer(
   onFlush: (table: string) => void,
   delayMs?: number,
 ): { trigger: (table: string) => void; clear: () => void };
+export function subscribeSupabaseTables(
+  client: unknown,
+  tables: readonly string[],
+  onTableChange: (table: string) => void,
+  channelName: string,
+  delayMs?: number,
+): () => void;
 export function authenticateCustomer(
   request: Request,
   deps: { env: Record<string, string | undefined>; createClient: (...args: unknown[]) => unknown },

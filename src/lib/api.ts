@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { formatInquiryDay as day, mapInquiryRow, normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { createTableDebouncer, getSupabaseConfig } from './supabase-config.mjs';
+import { getSupabaseConfig, subscribeSupabaseTables } from './supabase-config.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
 
@@ -131,10 +131,11 @@ export const api = {
     if (!response.ok) throw new Error(result.error ?? 'Could not save your test-drive request.');
   },
   async listTestDrives(): Promise<TestDrive[]> {
-    if (!sb) return mem.get<TestDrive[]>('testdrives', []);
+    if (!sb) return mem.get<TestDrive[]>('testdrives', []).slice(0, 50);
     const { data, error } = await sb.from('test_drives')
       .select('id, vehicle_name, variant, preferred_date, preferred_time, status')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(50);
     fail(error);
     return (data ?? []).map((drive) => ({
       id: drive.id,
@@ -176,8 +177,13 @@ export const api = {
 
   // ----- notifications -----
   async listNotifications(): Promise<Notice[]> {
-    if (!sb) return mem.get<Notice[]>('notices', []);
-    const { data, error } = await sb.from('notifications').select('*').order('created_at', { ascending: false }); fail(error);
+    if (!sb) return mem.get<Notice[]>('notices', []).slice(0, 50);
+    const { data, error } = await sb
+      .from('notifications')
+      .select('id, title, body, read, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    fail(error);
     return (data ?? []).map((n) => ({ id: n.id, title: n.title, body: n.body ?? '', read: n.read, date: day(n.created_at) }));
   },
 
@@ -243,20 +249,6 @@ export const api = {
     onTableChange: (table: string) => void,
     channelName: string,
   ): () => void {
-    if (!sb || tables.length === 0) return () => {};
-    const debouncer = createTableDebouncer(onTableChange, 300);
-    let channel = sb.channel(channelName);
-    for (const table of tables) {
-      channel = channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table },
-        () => debouncer.trigger(table),
-      );
-    }
-    channel.subscribe();
-    return () => {
-      debouncer.clear();
-      void sb.removeChannel(channel);
-    };
+    return subscribeSupabaseTables(sb, tables, onTableChange, channelName);
   },
 };

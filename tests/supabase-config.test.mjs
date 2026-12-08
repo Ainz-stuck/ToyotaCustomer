@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createTableDebouncer, getSupabaseConfig } from '../src/lib/supabase-config.mjs';
+import {
+  createTableDebouncer,
+  getSupabaseConfig,
+  subscribeSupabaseTables,
+} from '../src/lib/supabase-config.mjs';
 
 test('demo mode requires both Supabase values to be unset', () => {
   assert.equal(getSupabaseConfig(undefined, undefined), null);
@@ -26,4 +30,51 @@ test('createTableDebouncer coalesces rapid bursts per table and supports clear()
   debouncer.clear();
   await new Promise((resolve) => setTimeout(resolve, 45));
   assert.deepEqual(flushed, ['vehicles', 'notifications']);
+});
+
+test('subscribeSupabaseTables registers postgres_changes listeners and cleans up channel', async () => {
+  const handlers = new Map();
+  const removed = [];
+  let subscribed = false;
+  const fakeChannel = {
+    on: (event, filter, cb) => {
+      handlers.set(`${event}:${filter.schema}.${filter.table}`, cb);
+      return fakeChannel;
+    },
+    subscribe: () => {
+      subscribed = true;
+      return fakeChannel;
+    },
+  };
+  const fakeClient = {
+    channel: (name) => {
+      fakeChannel.name = name;
+      return fakeChannel;
+    },
+    removeChannel: async (ch) => {
+      removed.push(ch.name);
+    },
+  };
+
+  const refreshed = [];
+  const unsubscribe = subscribeSupabaseTables(
+    fakeClient,
+    ['vehicles', 'notifications'],
+    (table) => refreshed.push(table),
+    'test-channel',
+    20,
+  );
+
+  assert.equal(subscribed, true);
+  assert.equal(handlers.size, 2);
+  handlers.get('postgres_changes:public.vehicles')();
+  handlers.get('postgres_changes:public.vehicles')();
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  assert.deepEqual(refreshed, ['vehicles']);
+
+  handlers.get('postgres_changes:public.notifications')();
+  unsubscribe();
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  assert.deepEqual(refreshed, ['vehicles']);
+  assert.deepEqual(removed, ['test-channel']);
 });

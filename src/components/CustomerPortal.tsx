@@ -693,6 +693,7 @@ export function CustomerPortal({
   const testDrivesSeqRef = useRef(0);
   const noticesSeqRef = useRef(0);
   const vehiclesSeqRef = useRef(0);
+  const hasVehiclesRef = useRef(hasInitialVehicles);
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string }>({
     key: '',
     message: '',
@@ -715,14 +716,15 @@ export function CustomerPortal({
         .listVehicles()
         .then((items) => {
           if (!active || vehiclesSeqRef.current !== seq) return;
+          hasVehiclesRef.current = true;
           setVehicles(items);
           setVehicleLoadError('');
           setVehiclesLoaded(true);
         })
         .catch((error: Error) => {
           if (!active || vehiclesSeqRef.current !== seq) return;
-          // Keep cached SSR/live vehicles on screen if background refresh fails.
-          if (!hasInitialVehicles) setVehicleLoadError(error.message);
+          // Keep already-loaded vehicles on screen if background refresh fails.
+          if (!hasVehiclesRef.current) setVehicleLoadError(error.message);
           setVehiclesLoaded(true);
         });
     };
@@ -903,12 +905,19 @@ export function CustomerPortal({
     );
   } else if (page === 'details' || page === 'test-drive') {
     if (!selectedVehicle) {
+      const removedFromCatalog = vehicles.length > 0 && Boolean(selectedId);
       content = (
         <div className="portal-page">
           <Bezel coreClassName="portal-empty">
-            <h3>No vehicles available</h3>
-            <p>There are no published vehicles available for viewing or test drives right now.</p>
-            <CtaPill onClick={() => protectedNavigate('home')}>Back to home</CtaPill>
+            <h3>{removedFromCatalog ? 'This vehicle is no longer available' : 'No vehicles available'}</h3>
+            <p>
+              {removedFromCatalog
+                ? 'Choose another published Toyota model from the vehicle catalog.'
+                : 'There are no published vehicles available for viewing or test drives right now.'}
+            </p>
+            <CtaPill onClick={() => protectedNavigate(removedFromCatalog ? 'vehicles' : 'home')}>
+              {removedFromCatalog ? 'Back to vehicles' : 'Back to home'}
+            </CtaPill>
           </Bezel>
         </div>
       );

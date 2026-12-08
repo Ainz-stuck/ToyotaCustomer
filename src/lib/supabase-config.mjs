@@ -32,6 +32,24 @@ export function createTableDebouncer(onFlush, delayMs = 300) {
   };
 }
 
+export function subscribeSupabaseTables(client, tables, onTableChange, channelName, delayMs = 300) {
+  if (!client || tables.length === 0) return () => {};
+  const debouncer = createTableDebouncer(onTableChange, delayMs);
+  let channel = client.channel(channelName);
+  for (const table of tables) {
+    channel = channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table },
+      () => debouncer.trigger(table),
+    );
+  }
+  channel.subscribe();
+  return () => {
+    debouncer.clear();
+    void client.removeChannel(channel);
+  };
+}
+
 export async function authenticateCustomer(
   request,
   { env, createClient },
