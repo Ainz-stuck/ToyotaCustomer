@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getMockVehicles } from '../src/lib/demo-vehicles.mjs';
 import { mapPublicVehicleRow, vehiclePhotoFor } from '../src/lib/vehicle-mapper.mjs';
 
 test('vehiclePhotoFor normalizes optional Toyota prefix and casing', () => {
@@ -33,4 +34,11 @@ test('mapPublicVehicleRow prefers lowest variant price when catalogSource is pre
   assert.equal(mapped.seats, '5');
   assert.equal(mapped.summary, '');
   assert.match(mapped.imageUrl ?? '', /content\.toyota\.com\.ph/);
+});
+
+test('getMockVehicles resolves all 36 demo models with photos and variant prices', async () => {
+  const vehicles = await getMockVehicles();
+  assert.equal(vehicles.length, 36);
+  const vios = vehicles.find((v) => v.id === 'vios');
+  assert.ok(vios && vios.variants.length > 0 && vios.price !== null && vios.imageUrl);
 });

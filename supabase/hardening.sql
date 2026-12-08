@@ -132,6 +132,21 @@ create policy "own notifications update" on public.notifications for update to a
   using (customer_id = (select public.my_customer_id()))
   with check (customer_id = (select public.my_customer_id()));
 
+create or replace function public.protect_notification_columns() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is not null and not public.is_staff() then
+    new.customer_id := old.customer_id;
+    new.title       := old.title;
+    new.body        := old.body;
+    new.created_at  := old.created_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists notifications_protect on public.notifications;
+create trigger notifications_protect before update on public.notifications
+  for each row execute function public.protect_notification_columns();
+
 do $$
 declare t text;
 begin
@@ -200,6 +215,7 @@ revoke all on function public.create_customer_inquiry(uuid, text, text) from pub
 
 alter function public.set_updated_at() set search_path = '';
 alter function public.protect_customer_columns() set search_path = '';
+revoke all on function public.protect_notification_columns() from public, anon, authenticated;
 revoke all on function public.is_staff() from public, anon, authenticated;
 revoke all on function public.is_admin() from public, anon, authenticated;
 revoke all on function public.my_customer_id() from public, anon, authenticated;

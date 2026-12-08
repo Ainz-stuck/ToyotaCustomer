@@ -90,7 +90,7 @@ export const api = {
   // ----- vehicles (public) -----
   async listVehicles(): Promise<PortalVehicle[]> {
     if (!sb) {
-      const { getMockVehicles } = await import('./demo-vehicles');
+      const { getMockVehicles } = await import('./demo-vehicles.mjs');
       return getMockVehicles();
     }
     const { data, error } = await sb.from('public_vehicles').select('*').order('model'); fail(error);

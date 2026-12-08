@@ -1,6 +1,6 @@
 begin;
 
-select plan(47);
+select plan(48);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -135,8 +135,18 @@ select ok(
 );
 select ok(
   (select proconfig @> array['search_path=""'] from pg_proc where oid = 'public.set_updated_at()'::regprocedure)
-  and (select proconfig @> array['search_path=""'] from pg_proc where oid = 'public.protect_customer_columns()'::regprocedure),
+  and (select proconfig @> array['search_path=""'] from pg_proc where oid = 'public.protect_customer_columns()'::regprocedure)
+  and (select proconfig @> array['search_path=""'] from pg_proc where oid = 'public.protect_notification_columns()'::regprocedure),
   'trigger functions use a fixed search path'
+);
+select ok(
+  exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.notifications'::regclass
+      and tgname = 'notifications_protect'
+      and not tgisinternal
+  ),
+  'notifications update trigger protects non-read columns from customer edits'
 );
 select ok(
   not exists (

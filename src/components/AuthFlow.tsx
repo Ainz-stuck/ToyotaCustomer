@@ -193,8 +193,15 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
     event.preventDefault();
     if (submitting) return;
     const data = new FormData(event.currentTarget);
+    const firstName = String(data.get('first') ?? '').trim();
+    const lastName = String(data.get('last') ?? '').trim();
+    const phone = String(data.get('phone') ?? '').trim();
     const password = String(data.get('password'));
     const confirmation = String(data.get('confirmation'));
+    if (!firstName || !lastName) {
+      setError('Enter your first and last name.');
+      return;
+    }
     if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
       setError('Use at least 8 characters with an uppercase letter and a number.');
       return;
@@ -207,11 +214,11 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
     setSubmitting(true);
     api
       .signUp({
-        email: String(data.get('email')).trim(),
+        email: String(data.get('email') ?? '').trim(),
         password,
-        firstName: String(data.get('first')),
-        lastName: String(data.get('last')),
-        phone: String(data.get('phone')),
+        firstName,
+        lastName,
+        phone,
         customerType,
       })
       .then(() => onChangeView('account-created'))

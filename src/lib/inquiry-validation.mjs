@@ -8,19 +8,32 @@ function isIsoDate(value) {
 }
 
 /** Validate and normalize a customer inquiry or service request payload. */
-export function normalizeInquiryServiceInput({ vehicleName, category, details, serviceDate = null }) {
+export function normalizeInquiryServiceInput(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('Choose Car inquiry or Service & repair.');
+  }
+  const { vehicleName, category, details, serviceDate = null } = input;
   if (!INQUIRY_CATEGORIES.includes(category)) {
     throw new Error('Choose Car inquiry or Service & repair.');
+  }
+  if (vehicleName != null && typeof vehicleName !== 'string') {
+    throw new Error('Vehicle must be a string.');
+  }
+  if (typeof details !== 'string') {
+    throw new Error('Details must be a string.');
+  }
+  if (serviceDate != null && typeof serviceDate !== 'string') {
+    throw new Error('Enter a valid preferred date.');
   }
   const normalizedVehicle = String(vehicleName ?? '').trim() || 'General inquiry';
   if ([...normalizedVehicle].length > 120) {
     throw new Error('Vehicle must be 120 characters or fewer.');
   }
-  const normalizedDetails = String(details ?? '').trim();
+  const normalizedDetails = details.trim();
   if (!normalizedDetails || [...normalizedDetails].length > 4000) {
     throw new Error('Details must be between 1 and 4000 characters.');
   }
-  const rawDate = serviceDate ? String(serviceDate).trim() : '';
+  const rawDate = serviceDate ? serviceDate.trim() : '';
   if (rawDate && !isIsoDate(rawDate)) {
     throw new Error('Enter a valid preferred date.');
   }

@@ -296,6 +296,20 @@ create table public.notifications (
 );
 create index notifications_customer_created_idx on public.notifications (customer_id, created_at desc);
 
+create or replace function public.protect_notification_columns() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is not null and not public.is_staff() then
+    new.customer_id := old.customer_id;
+    new.title       := old.title;
+    new.body        := old.body;
+    new.created_at  := old.created_at;
+  end if;
+  return new;
+end $$;
+create trigger notifications_protect before update on public.notifications
+  for each row execute function public.protect_notification_columns();
+
 -- ---------- activity log (written by triggers, never by the browser) ----------
 create table public.activity_log (
   id         uuid primary key default gen_random_uuid(),
@@ -448,7 +462,7 @@ create policy "own profile read"   on public.customers for select to authenticat
 create policy "own profile update" on public.customers for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- Test-drive requests are written only by the server after CAPTCHA verification.
+-- Test-drive requests are written only by the server after auth and rate-limit checks.
 create policy "own test drives" on public.test_drives for select to authenticated
   using (customer_id = (select public.my_customer_id()));
 
@@ -600,6 +614,7 @@ revoke all on function public.my_customer_id() from public, anon, authenticated;
 grant execute on function public.is_staff() to authenticated;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.my_customer_id() to authenticated;
+revoke all on function public.protect_notification_columns() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.link_confirmed_user() from public, anon, authenticated;
 revoke all on function public.log_activity() from public, anon, authenticated;
@@ -637,8 +652,8 @@ insert into public.vehicles (model, year, category, seats, status, summary) valu
 --      values ('Your Name', 'you@example.com', 'Owner', 'admin');
 --    Re-save the user (or confirm the email again) so the link trigger fires,
 --    or set staff.user_id / status = 'Active' by hand once.
--- 3. Test-drive requests go through the Next.js server route, which validates
---    Cloudflare Turnstile before writing with the server-only service role key.
+-- 3. Test-drive requests go through the Next.js server route, which verifies the
+--    customer session and rate limits before writing with the server-only service role key.
 -- 4. For an existing project, run supabase/hardening.sql before deploying code.
 -- 5. Never expose the service_role key to the browser.
 -- =====================================================================

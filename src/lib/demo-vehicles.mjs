@@ -1,15 +1,6 @@
-import { vehiclePhotoFor, type PortalVehicle } from './vehicle-mapper.mjs';
+import { vehiclePhotoFor } from './vehicle-mapper.mjs';
 
-const toyotaModels: {
-  id: string;
-  model: string;
-  category: string;
-  year: number;
-  seats: string;
-  price: number | null;
-  catalogSource: 'zigwheels' | 'toyota';
-  summary: string;
-}[] = [
+const toyotaModels = [
   { id: 'alphard', model: 'Alphard', category: 'MPV', year: 2026, seats: '7', price: 4671000, catalogSource: 'zigwheels', summary: '2.5L hybrid, CVT, 7 seats, 185 hp.' },
   { id: 'ativ', model: 'ATIV', category: 'Sedan', year: 2026, seats: '5', price: 916000, catalogSource: 'zigwheels', summary: '1.3L gasoline MT/CVT or 1.5L gasoline/hybrid CVT, 5 seats, 90-105 hp.' },
   { id: 'avanza', model: 'Avanza', category: 'MPV', year: 2026, seats: '7', price: 844000, catalogSource: 'zigwheels', summary: '1.3L/1.5L gasoline, MT/CVT, 7 seats, 97-105 hp.' },
@@ -48,13 +39,13 @@ const toyotaModels: {
   { id: 'zenix', model: 'Zenix', category: 'MPV', year: 2026, seats: '7', price: 1676000, catalogSource: 'zigwheels', summary: '2.0L gasoline or hybrid, CVT, 7 seats, 150-174 hp.' },
 ];
 
-export async function getMockVehicles(): Promise<PortalVehicle[]> {
+export async function getMockVehicles() {
   const { toyotaVariantCatalog } = await import('./vehicle-variants.mjs');
   return toyotaModels.map((v) => {
     const variantDetails = toyotaVariantCatalog[v.id] ?? [];
     const variantPrices = variantDetails
       .map((variant) => variant.price)
-      .filter((p): p is number => p !== null);
+      .filter((p) => p !== null);
     return {
       ...v,
       price: variantPrices.length > 0 ? Math.min(...variantPrices) : v.price,

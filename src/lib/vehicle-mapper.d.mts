@@ -32,6 +32,5 @@ export type PublicVehicleRow = {
   variant_details: unknown;
 };
 
-export const TOYOTA_VEHICLE_PHOTOS: Record<string, string>;
 export function vehiclePhotoFor(model: string): string | null;
 export function mapPublicVehicleRow(row: PublicVehicleRow): PortalVehicle;

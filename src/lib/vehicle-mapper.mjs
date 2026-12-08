@@ -1,4 +1,4 @@
-export const TOYOTA_VEHICLE_PHOTOS = {
+const TOYOTA_VEHICLE_PHOTOS = {
   alphard: 'https://content.toyota.com.ph/uploads/prices/1009/002_1009_1776852115045_000.webp',
   ativ: 'https://content.toyota.com.ph/uploads/prices/963/002_963_1761814066200_000.webp',
   avanza: 'https://content.toyota.com.ph/uploads/prices/737/002_737_1732172331342_000.webp',
@@ -41,7 +41,7 @@ export function vehiclePhotoFor(model) {
   return TOYOTA_VEHICLE_PHOTOS[String(model || '').trim().toLowerCase().replace(/^toyota\s+/, '')] ?? null;
 }
 
-export function parseVariantDetails(raw, fallbackNames, fallbackPrice) {
+function parseVariantDetails(raw, fallbackNames, fallbackPrice) {
   if (Array.isArray(raw)) {
     const parsed = raw
       .filter((item) => typeof item === 'object' && item !== null && typeof item.name === 'string')

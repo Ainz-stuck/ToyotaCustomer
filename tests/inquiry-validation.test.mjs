@@ -45,6 +45,14 @@ test('validates inquiries & services payloads matching Admin schema', () => {
     () => normalizeInquiryServiceInput({ vehicleName: 'Toyota Vios', category: 'Service & repair', details: 'PMS', serviceDate: '2026-02-30' }),
     /valid preferred date/,
   );
+  assert.throws(
+    () => normalizeInquiryServiceInput({ vehicleName: { bad: 1 }, category: 'Car inquiry', details: 'Hi' }),
+    /string/,
+  );
+  assert.throws(
+    () => normalizeInquiryServiceInput({ vehicleName: 'Toyota Vios', category: 'Car inquiry', details: ['Hi'] }),
+    /string/,
+  );
 });
 
 test('maps Supabase inquiries_services rows with defaults and date-only formatting', () => {
