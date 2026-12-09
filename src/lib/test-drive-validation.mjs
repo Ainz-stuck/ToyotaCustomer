@@ -1,3 +1,13 @@
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value) {
+  return typeof value === 'string' && UUID_PATTERN.test(value.trim());
+}
+
+export function canCustomerCancelStatus(status) {
+  return typeof status === 'string' && status.length > 0 && status !== 'Completed' && status !== 'Cancelled';
+}
+
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -53,7 +63,7 @@ export function parseTestDriveSubmission(value, now = new Date()) {
   const email = value.email.trim();
   const phone = value.phone.trim();
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(vehicleId)) return null;
+  if (!isUuid(vehicleId)) return null;
   if (!variant || variant.length > 100 || !isDate(date) || !time || time.length > 30) return null;
   if (!isFutureSchedule(date, time, now)) return null;
   if (!firstName || firstName.length > 100 || !lastName || lastName.length > 100) return null;

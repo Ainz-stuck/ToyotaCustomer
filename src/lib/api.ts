@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { formatInquiryDay as day, mapInquiryRow, normalizeInquiryServiceInput } from './inquiry-validation.mjs';
 import { getSupabaseConfig, subscribeSupabaseTables } from './supabase-config.mjs';
+import { canCustomerCancelStatus } from './test-drive-validation.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
 
@@ -9,7 +10,7 @@ export type { PortalVehicle, VehicleVariant };
 // ---- Types the UI uses ----
 export type Profile = { firstName: string; lastName: string; email: string; phone: string; street: string; city: string; province: string };
 export type InquiryCategory = 'Car inquiry' | 'Service & repair';
-export type InquiryStatus = 'New' | 'In progress' | 'Waiting parts' | 'Completed';
+export type InquiryStatus = 'New' | 'In progress' | 'Waiting parts' | 'Completed' | 'Cancelled';
 export type Inquiry = {
   id: string;
   vehicle: string;
@@ -50,6 +51,42 @@ async function currentUserId(): Promise<string> {
 async function myCustomerId(): Promise<string> {
   const { data, error } = await sb!.from('customers').select('id').eq('user_id', await currentUserId()).maybeSingle();
   fail(error); if (!data) throw new Error('Customer profile not found.'); return data.id;
+}
+
+async function cancelCustomerRecord(
+  storageKey: 'testdrives' | 'inquiries_services',
+  endpoint: string,
+  id: string,
+  errorLabel: string,
+) {
+  if (!sb) {
+    const items = mem.get<Array<{ id: string; status: string }>>(storageKey, []);
+    const target = items.find((item) => item.id === id);
+    if (!target) throw new Error(`Could not find this ${errorLabel}.`);
+    if (!canCustomerCancelStatus(target.status)) {
+      throw new Error('This request can no longer be cancelled because it is already completed or cancelled.');
+    }
+    mem.set(
+      storageKey,
+      items.map((item) => (item.id === id ? { ...item, status: 'Cancelled' } : item)),
+    );
+    return;
+  }
+  const { data: session, error: sessionError } = await sb.auth.getSession();
+  fail(sessionError);
+  if (!session.session?.access_token) throw new Error('You must be signed in.');
+  const response = await fetch(endpoint, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.session.access_token}`,
+    },
+    body: JSON.stringify({ id }),
+  });
+  let payload: { error?: string };
+  try { payload = await response.json() as { error?: string }; }
+  catch { throw new Error(`The ${errorLabel} service returned an invalid response.`); }
+  if (!response.ok) throw new Error(payload.error ?? `Could not cancel this ${errorLabel}.`);
 }
 
 export const api = {
@@ -146,6 +183,9 @@ export const api = {
       status: drive.status,
     }));
   },
+  cancelTestDrive(id: string) {
+    return cancelCustomerRecord('testdrives', '/api/test-drive', id, 'test-drive request');
+  },
 
   // ----- saved vehicles -----
   async listSaved(): Promise<string[]> {
@@ -241,6 +281,9 @@ export const api = {
           status: 'New',
           created: day(new Date().toISOString()),
         };
+  },
+  cancelInquiry(id: string) {
+    return cancelCustomerRecord('inquiries_services', '/api/inquiries-services', id, 'inquiry or service request');
   },
 
   // ----- realtime -----

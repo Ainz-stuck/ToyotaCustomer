@@ -11,3 +11,15 @@ export function handleTestDrivePost(
     fetchImpl?: typeof fetch;
   },
 ): Promise<{ status: number; body: Record<string, unknown> }>;
+
+export function handleTestDrivePatch(
+  request: Request,
+  deps: {
+    env: Record<string, string | undefined>;
+    createClient: (
+      url: string,
+      key: string,
+      options?: { auth: { autoRefreshToken: boolean; persistSession: boolean } },
+    ) => unknown;
+  },
+): Promise<{ status: number; body: Record<string, unknown> }>;

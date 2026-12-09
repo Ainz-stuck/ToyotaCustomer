@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { handleInquiriesServicesPost } from '../src/lib/inquiries-services-handler.mjs';
+import {
+  handleInquiriesServicesPatch,
+  handleInquiriesServicesPost,
+} from '../src/lib/inquiries-services-handler.mjs';
 
 const validEnv = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co',
@@ -130,4 +133,75 @@ test('rate-limits excessive POSTs and surfaces RPC failures cleanly', async () =
     { env: validEnv, createClient: makeClient({ rpcError: { code: 'PGRST202' } }) },
   );
   assert.equal(rpcFailed.status, 500);
+});
+
+test('handleInquiriesServicesPatch cancels active owned inquiries and guards ownership and status', async () => {
+  const rowId = '22222222-2222-4222-8222-222222222222';
+  const makePatchClient = ({ updated = null, existing = null } = {}) => (_url, key) => ({
+    auth: {
+      getUser: async () =>
+        key === 'anon-key'
+          ? { data: { user: { id: 'user-1', email: 'aiko@example.com' } }, error: null }
+          : { data: { user: null }, error: new Error('invalid token') },
+    },
+    from: (table) => {
+      let isUpdate = false;
+      const chain = {
+        update: () => {
+          isUpdate = true;
+          return chain;
+        },
+        select: () => chain,
+        eq: () => chain,
+        not: () => chain,
+        maybeSingle: async () => {
+          if (table === 'customers') return { data: { id: 'cust-1' }, error: null };
+          return isUpdate ? { data: updated, error: null } : { data: existing, error: null };
+        },
+      };
+      return chain;
+    },
+  });
+
+  const patchReq = (body, auth = 'Bearer tok') =>
+    new Request('https://shop.example/api/inquiries-services', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...(auth ? { authorization: auth } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+
+  const noAuth = await handleInquiriesServicesPatch(patchReq({ id: rowId }, ''), {
+    env: validEnv,
+    createClient: makePatchClient(),
+  });
+  assert.equal(noAuth.status, 401);
+
+  const badId = await handleInquiriesServicesPatch(patchReq({ id: '123' }), {
+    env: validEnv,
+    createClient: makePatchClient(),
+  });
+  assert.equal(badId.status, 400);
+
+  const missing = await handleInquiriesServicesPatch(patchReq({ id: rowId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: null, existing: null }),
+  });
+  assert.equal(missing.status, 404);
+
+  const alreadyDone = await handleInquiriesServicesPatch(patchReq({ id: rowId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: null, existing: { id: rowId, status: 'Cancelled' } }),
+  });
+  assert.equal(alreadyDone.status, 409);
+
+  const ok = await handleInquiriesServicesPatch(patchReq({ id: rowId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: { id: rowId, status: 'Cancelled' } }),
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.id, rowId);
+  assert.equal(ok.body.status, 'Cancelled');
 });

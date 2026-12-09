@@ -1113,6 +1113,22 @@ export function CustomerPortal({
             };
           });
         }}
+        onInquiryCancelled={(id) => {
+          inquiriesSeqRef.current += 1;
+          setInquiriesAccount((prev) =>
+            prev.key === accountKey
+              ? { ...prev, items: prev.items.map((item) => (item.id === id ? { ...item, status: 'Cancelled' } : item)) }
+              : prev,
+          );
+        }}
+        onTestDriveCancelled={(id) => {
+          testDrivesSeqRef.current += 1;
+          setTestDrivesAccount((prev) =>
+            prev.key === accountKey
+              ? { ...prev, items: prev.items.map((drive) => (drive.id === id ? { ...drive, status: 'Cancelled' } : drive)) }
+              : prev,
+          );
+        }}
         initialInquiryVehicle={inquiryVehicle}
         onProfileSaved={(saved) => {
           profileSeqRef.current += 1;

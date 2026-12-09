@@ -1,4 +1,4 @@
-import { authenticateCustomer, isMissingColumnError } from './supabase-config.mjs';
+import { authenticateCustomer, handleCustomerCancelPatch, isMissingColumnError } from './supabase-config.mjs';
 import {
   parseTestDriveSubmission,
   readBoundedJson,
@@ -135,4 +135,15 @@ export async function handleTestDrivePost(request, { env, allowedSlots, createCl
   }
 
   return result({ success: true }, 201);
+}
+
+export function handleTestDrivePatch(request, deps) {
+  return handleCustomerCancelPatch(request, deps, {
+    table: 'test_drives',
+    unconfiguredMessage: 'Test-drive requests are not configured.',
+    unauthMessage: 'Sign in to cancel a test drive.',
+    notFoundMessage: 'Test-drive request not found.',
+    cancelFailedMessage: 'Could not cancel your test-drive request. Please try again.',
+    logLabel: 'Test-drive',
+  });
 }

@@ -1,5 +1,5 @@
 export const INQUIRY_CATEGORIES = ['Car inquiry', 'Service & repair'];
-export const INQUIRY_STATUSES = ['New', 'In progress', 'Waiting parts', 'Completed'];
+export const INQUIRY_STATUSES = ['New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled'];
 
 function isIsoDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

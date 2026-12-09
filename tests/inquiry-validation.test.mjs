@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mapInquiryRow, normalizeInquiryServiceInput } from '../src/lib/inquiry-validation.mjs';
+import { INQUIRY_STATUSES, mapInquiryRow, normalizeInquiryServiceInput } from '../src/lib/inquiry-validation.mjs';
+import { canCustomerCancelStatus } from '../src/lib/test-drive-validation.mjs';
 
 test('validates inquiries & services payloads matching Admin schema', () => {
   assert.deepEqual(
@@ -75,4 +76,14 @@ test('maps Supabase inquiries_services rows with defaults and date-only formatti
     created: mapped.created,
   });
   assert.ok(mapped.created.length >= 5);
+});
+
+test('cancellation status eligibility allows active requests and blocks completed or cancelled', () => {
+  assert.ok(INQUIRY_STATUSES.includes('Cancelled'));
+  for (const activeStatus of ['New', 'Scheduled', 'Confirmed', 'Reschedule', 'In progress', 'Waiting parts']) {
+    assert.equal(canCustomerCancelStatus(activeStatus), true);
+  }
+  for (const finalStatus of ['Completed', 'Cancelled', '', null, undefined]) {
+    assert.equal(canCustomerCancelStatus(finalStatus), false);
+  }
 });

@@ -1,4 +1,4 @@
-import { parseBearerToken } from './test-drive-validation.mjs';
+import { isUuid, parseBearerToken, readBoundedJson } from './test-drive-validation.mjs';
 
 export function getSupabaseConfig(url, key) {
   if (Boolean(url) !== Boolean(key)) {
@@ -105,4 +105,76 @@ export async function authenticateCustomer(
   }
 
   return { service, user: userData.user, customer, serviceRoleKey };
+}
+
+export async function handleCustomerCancelPatch(
+  request,
+  deps,
+  {
+    table,
+    unconfiguredMessage,
+    unauthMessage,
+    notFoundMessage,
+    cancelFailedMessage,
+    logLabel,
+  },
+) {
+  const auth = await authenticateCustomer(request, deps, {
+    unconfiguredMessage,
+    unauthMessage,
+    customerSelect: 'id',
+    lookupFailedMessage: cancelFailedMessage,
+    logLabel,
+  });
+  if (auth.error) return auth.error;
+
+  let body;
+  try {
+    body = await readBoundedJson(request);
+  } catch (error) {
+    if (error instanceof RangeError) return { status: 413, body: { error: 'Request body is too large.' } };
+    return { status: 400, body: { error: 'Invalid request body.' } };
+  }
+
+  const id = body && typeof body === 'object' && !Array.isArray(body) && isUuid(body.id) ? body.id.trim() : null;
+  if (!id) {
+    return { status: 400, body: { error: 'Invalid request identifier.' } };
+  }
+
+  const { service, customer } = auth;
+  const { data: updated, error: updateError } = await service
+    .from(table)
+    .update({ status: 'Cancelled' })
+    .eq('id', id)
+    .eq('customer_id', customer.id)
+    .not('status', 'in', '(Completed,Cancelled)')
+    .select('id, status')
+    .maybeSingle();
+
+  if (updateError) {
+    console.error(`${logLabel} cancel failed:`, updateError.code);
+    return { status: 500, body: { error: cancelFailedMessage } };
+  }
+  if (updated) {
+    return { status: 200, body: { id: updated.id, status: updated.status } };
+  }
+
+  const { data: existing, error: lookupError } = await service
+    .from(table)
+    .select('id, status')
+    .eq('id', id)
+    .eq('customer_id', customer.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error(`${logLabel} cancel check failed:`, lookupError.code);
+    return { status: 500, body: { error: cancelFailedMessage } };
+  }
+  if (!existing) {
+    return { status: 404, body: { error: notFoundMessage } };
+  }
+  return {
+    status: 409,
+    body: { error: 'This request can no longer be cancelled because it is already completed or cancelled.' },
+  };
 }

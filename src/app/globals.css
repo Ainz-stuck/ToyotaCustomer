@@ -296,7 +296,8 @@
   color: #8a5607;
 }
 
-.portal-status.closed {
+.portal-status.closed,
+.portal-status.cancelled {
   background: #eceae4;
   color: #5a5852;
 }
@@ -2301,6 +2302,61 @@
   font-size: 13px;
 }
 
+.request-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.request-cancel-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.request-cancel-trigger,
+.request-cancel-keep,
+.request-cancel-danger {
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.request-cancel-trigger,
+.request-cancel-keep {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.request-cancel-trigger:hover:not(:disabled),
+.request-cancel-keep:hover:not(:disabled) {
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+.request-cancel-danger {
+  border: 1px solid rgba(180, 35, 52, 0.28);
+  background: #fbe8ea;
+  color: #9c182b;
+}
+
+.request-cancel-danger:hover:not(:disabled) {
+  background: #f6d5d9;
+}
+
+.request-cancel-trigger:disabled,
+.request-cancel-keep:disabled,
+.request-cancel-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .notification-list-core article {
   display: grid;
   grid-template-columns: 32px 1fr auto;
@@ -3039,6 +3095,12 @@
   }
   .notification-list-core article {
     grid-template-columns: 28px 1fr;
+  }
+  .inquiry-list-core article {
+    grid-template-columns: 1fr;
+  }
+  .request-row-actions {
+    justify-content: flex-start;
   }
   .notification-list-core time {
     display: none;

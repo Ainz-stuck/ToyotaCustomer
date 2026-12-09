@@ -10,6 +10,7 @@ import {
   type TestDrive,
 } from '../lib/api';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUSES } from '../lib/inquiry-validation.mjs';
+import { canCustomerCancelStatus } from '../lib/test-drive-validation.mjs';
 import { CtaPill, IconBell, IconBookmark, IconCalendar, IconCheck, IconSearch } from './Icons';
 import { BackBreadcrumb, Bezel, type CustomerPage, StatusPill, VehicleCard } from './PortalShared';
 
@@ -32,6 +33,49 @@ function AccountHeading({
         <span>{subtitle}</span>
       </section>
     </>
+  );
+}
+
+function CancelRequestAction({
+  id,
+  status,
+  confirmingId,
+  cancellingId,
+  onStart,
+  onKeep,
+  onConfirm,
+}: {
+  id: string;
+  status: string;
+  confirmingId: string | null;
+  cancellingId: string | null;
+  onStart: () => void;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  if (!canCustomerCancelStatus(status)) return null;
+  const busy = cancellingId === id;
+  if (confirmingId === id) {
+    return (
+      <div className="request-cancel-confirm" role="group" aria-label="Confirm cancellation">
+        <button type="button" className="request-cancel-keep" disabled={busy} onClick={onKeep}>
+          Keep
+        </button>
+        <button type="button" className="request-cancel-danger" disabled={busy} onClick={onConfirm}>
+          {busy ? 'Cancelling…' : 'Confirm cancel'}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="request-cancel-trigger"
+      disabled={Boolean(cancellingId)}
+      onClick={onStart}
+    >
+      Cancel
+    </button>
   );
 }
 
@@ -59,6 +103,8 @@ export function AccountPage({
   profileLoaded,
   profileLoadError,
   onInquiryCreated,
+  onInquiryCancelled,
+  onTestDriveCancelled,
   initialInquiryVehicle = '',
   onProfileSaved,
 }: {
@@ -85,6 +131,8 @@ export function AccountPage({
   profileLoaded: boolean;
   profileLoadError: string;
   onInquiryCreated: (item: Inquiry) => void;
+  onInquiryCancelled: (id: string) => void;
+  onTestDriveCancelled: (id: string) => void;
   initialInquiryVehicle?: string;
   onProfileSaved: (profile: Profile) => void;
 }) {
@@ -95,6 +143,24 @@ export function AccountPage({
   const [inquiryQuery, setInquiryQuery] = useState('');
   const [inquiryStatus, setInquiryStatus] = useState('All');
   const [profileSubmitting, setProfileSubmitting] = useState(false);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState('');
+
+  async function runCancel(id: string, action: () => Promise<void>, onSuccess: () => void) {
+    if (cancellingId) return;
+    setCancelError('');
+    setCancellingId(id);
+    try {
+      await action();
+      setConfirmingId(null);
+      onSuccess();
+    } catch (error) {
+      setCancelError(error instanceof Error ? error.message : 'Could not cancel this request.');
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   if (page === 'saved') {
     const savedVehicles = vehicles.filter((vehicle) => savedIds.includes(vehicle.id));
@@ -200,6 +266,11 @@ export function AccountPage({
           <p role="status">Loading test drives…</p>
         ) : (
           <>
+            {cancelError && (
+              <p className="auth-alert" role="alert">
+                {cancelError}
+              </p>
+            )}
             {testDrives.length > 0 ? (
               <Bezel coreClassName="inquiry-list-core">
                 {testDrives.map((drive) => (
@@ -210,7 +281,27 @@ export function AccountPage({
                         {drive.variant} · {drive.date} at {drive.time}
                       </span>
                     </div>
-                    <StatusPill>{drive.status}</StatusPill>
+                    <div className="request-row-actions">
+                      <StatusPill>{drive.status}</StatusPill>
+                      <CancelRequestAction
+                        id={drive.id}
+                        status={drive.status}
+                        confirmingId={confirmingId}
+                        cancellingId={cancellingId}
+                        onStart={() => {
+                          setCancelError('');
+                          setConfirmingId(drive.id);
+                        }}
+                        onKeep={() => setConfirmingId(null)}
+                        onConfirm={() =>
+                          void runCancel(
+                            drive.id,
+                            () => api.cancelTestDrive(drive.id),
+                            () => onTestDriveCancelled(drive.id),
+                          )
+                        }
+                      />
+                    </div>
                   </article>
                 ))}
               </Bezel>
@@ -390,6 +481,11 @@ export function AccountPage({
               </div>
             </div>
 
+            {cancelError && (
+              <p className="auth-alert" role="alert">
+                {cancelError}
+              </p>
+            )}
             {filteredInquiries.length > 0 ? (
               <Bezel coreClassName="inquiry-list-core">
                 {filteredInquiries.map((i) => (
@@ -404,7 +500,27 @@ export function AccountPage({
                         {i.serviceDate ? `Preferred date ${i.serviceDate} · ` : ''}Submitted {i.created}
                       </span>
                     </div>
-                    <StatusPill>{i.status}</StatusPill>
+                    <div className="request-row-actions">
+                      <StatusPill>{i.status}</StatusPill>
+                      <CancelRequestAction
+                        id={i.id}
+                        status={i.status}
+                        confirmingId={confirmingId}
+                        cancellingId={cancellingId}
+                        onStart={() => {
+                          setCancelError('');
+                          setConfirmingId(i.id);
+                        }}
+                        onKeep={() => setConfirmingId(null)}
+                        onConfirm={() =>
+                          void runCancel(
+                            i.id,
+                            () => api.cancelInquiry(i.id),
+                            () => onInquiryCancelled(i.id),
+                          )
+                        }
+                      />
+                    </div>
                   </article>
                 ))}
               </Bezel>

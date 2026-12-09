@@ -10,6 +10,8 @@ export type TestDriveSubmission = {
   consent: true;
 };
 
+export function isUuid(value: unknown): value is string;
+export function canCustomerCancelStatus(status: unknown): boolean;
 export function isFutureSchedule(date: string, time: string, now?: Date): boolean;
 export function parseTestDriveSubmission(value: unknown, now?: Date): TestDriveSubmission | null;
 export function todayInManila(now?: Date): string;

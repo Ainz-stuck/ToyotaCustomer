@@ -1,5 +1,5 @@
 import { normalizeInquiryServiceInput } from './inquiry-validation.mjs';
-import { authenticateCustomer } from './supabase-config.mjs';
+import { authenticateCustomer, handleCustomerCancelPatch } from './supabase-config.mjs';
 import { readBoundedJson } from './test-drive-validation.mjs';
 
 function result(errorOrBody, status) {
@@ -65,4 +65,15 @@ export async function handleInquiriesServicesPost(request, deps) {
   }
 
   return result({ item: rpcData.item }, 201);
+}
+
+export function handleInquiriesServicesPatch(request, deps) {
+  return handleCustomerCancelPatch(request, deps, {
+    table: 'inquiries_services',
+    unconfiguredMessage: 'Inquiries and services are not configured on the server.',
+    unauthMessage: 'Sign in to cancel an inquiry or service request.',
+    notFoundMessage: 'Inquiry or service request not found.',
+    cancelFailedMessage: 'Could not cancel your inquiry or service request. Please try again.',
+    logLabel: 'Inquiry',
+  });
 }

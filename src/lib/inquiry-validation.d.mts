@@ -1,5 +1,5 @@
 export const INQUIRY_CATEGORIES: readonly ['Car inquiry', 'Service & repair'];
-export const INQUIRY_STATUSES: readonly ['New', 'In progress', 'Waiting parts', 'Completed'];
+export const INQUIRY_STATUSES: readonly ['New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled'];
 
 export function normalizeInquiryServiceInput(input: {
   vehicleName?: string | null;

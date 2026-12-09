@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { handleTestDrivePost } from '../src/lib/test-drive-handler.mjs';
+import { handleTestDrivePatch, handleTestDrivePost } from '../src/lib/test-drive-handler.mjs';
 
 const validEnv = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co',
@@ -155,4 +155,69 @@ test('falls back to trim_level lookup when variant_details column is missing (42
   assert.equal(res.status, 201);
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].variant, '1.3 XLE CVT');
+});
+
+test('handleTestDrivePatch cancels active owned test drives and blocks invalid, missing, or final rows', async () => {
+  const driveId = '11111111-1111-4111-8111-111111111111';
+  const makePatchClient = ({ updated = null, existing = null } = {}) => (_url, key) => ({
+    auth: {
+      getUser: async () =>
+        key === 'anon-key' ? { data: { user: { id: 'u1' } }, error: null } : { data: { user: null }, error: null },
+    },
+    from: (table) => {
+      let isUpdate = false;
+      const chain = {
+        update: () => {
+          isUpdate = true;
+          return chain;
+        },
+        select: () => chain,
+        eq: () => chain,
+        not: () => chain,
+        maybeSingle: async () => {
+          if (table === 'customers') return { data: { id: 'cust-1' }, error: null };
+          return isUpdate ? { data: updated, error: null } : { data: existing, error: null };
+        },
+      };
+      return chain;
+    },
+  });
+
+  const patchReq = (body, headers = authHeaders) =>
+    new Request('https://shop.example/api/test-drive', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+
+  const noAuth = await handleTestDrivePatch(patchReq({ id: driveId }, {}), {
+    env: validEnv,
+    createClient: makePatchClient(),
+  });
+  assert.equal(noAuth.status, 401);
+
+  const badId = await handleTestDrivePatch(patchReq({ id: 'not-a-uuid' }), {
+    env: validEnv,
+    createClient: makePatchClient(),
+  });
+  assert.equal(badId.status, 400);
+
+  const notFound = await handleTestDrivePatch(patchReq({ id: driveId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: null, existing: null }),
+  });
+  assert.equal(notFound.status, 404);
+
+  const alreadyFinal = await handleTestDrivePatch(patchReq({ id: driveId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: null, existing: { id: driveId, status: 'Completed' } }),
+  });
+  assert.equal(alreadyFinal.status, 409);
+
+  const cancelled = await handleTestDrivePatch(patchReq({ id: driveId }), {
+    env: validEnv,
+    createClient: makePatchClient({ updated: { id: driveId, status: 'Cancelled' } }),
+  });
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.status, 'Cancelled');
 });
