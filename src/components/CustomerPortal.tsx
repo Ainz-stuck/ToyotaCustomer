@@ -6,6 +6,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import grSupraShowroom from '../../public/images/gr-supra-showroom.jpg';
 import { api, type Inquiry, type Notice, type PortalVehicle, type Profile, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME } from '../lib/config';
+import {
+  DEFAULT_PORTAL_ENTRY,
+  getBackTargetLabel,
+  type PortalHistory,
+  PROTECTED_PORTAL_PAGES,
+  pushPortalEntry,
+  sanitizePortalHistoryOnLogout,
+  stepPortalBack,
+  updateCurrentPortalEntry,
+} from '../lib/portal-navigation.mjs';
 import { findVehicleByModel } from '../lib/vehicle-mapper.mjs';
 import {
   CtaPill,
@@ -21,6 +31,7 @@ import {
   IconUser,
 } from './Icons';
 import {
+  BackBreadcrumb,
   Bezel,
   type CustomerPage,
   formatVehiclePriceLabel,
@@ -656,6 +667,8 @@ export function CustomerPortal({
   isCustomer,
   customerEmail = null,
   logoutError,
+  history,
+  onHistoryChange,
   onSignIn,
   onStaffPortal,
   onLogout,
@@ -664,19 +677,25 @@ export function CustomerPortal({
   isCustomer: boolean;
   customerEmail?: string | null;
   logoutError: string;
+  history: PortalHistory;
+  onHistoryChange: (nextHistory: PortalHistory, mode: 'push' | 'replace') => void;
   onSignIn: () => void;
   onStaffPortal?: () => void;
   onLogout: () => void | Promise<void>;
 }) {
   const hasInitialVehicles = initialVehicles.length > 0;
   const accountKey = isCustomer ? (customerEmail ?? '__customer__') : '';
-  const [page, setPage] = useState<CustomerPage>('home');
+  const currentEntry = history.entries[history.index] ?? DEFAULT_PORTAL_ENTRY;
+  const previousEntry = history.index > 0 ? history.entries[history.index - 1] : null;
+  const page = currentEntry.page;
+  const selectedId = currentEntry.selectedId;
+  const selectedVariant = currentEntry.selectedVariant;
+  const catalogCategory = currentEntry.catalogCategory;
+  const inquiryVehicle = currentEntry.inquiryVehicle;
   const [bookingAttempt, setBookingAttempt] = useState(0);
   const [vehicles, setVehicles] = useState<PortalVehicle[]>(initialVehicles);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(hasInitialVehicles);
   const [vehicleLoadError, setVehicleLoadError] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedVariant, setSelectedVariant] = useState('');
   const selectedVehicle = selectedId ? vehicles.find((v) => v.id === selectedId) : vehicles[0];
   const [savedAccount, setSavedAccount] = useState<{
     key: string;
@@ -826,9 +845,6 @@ export function CustomerPortal({
     };
   }, [isCustomer, accountKey, page]);
 
-  const [catalogCategory, setCatalogCategory] = useState('All');
-  const [inquiryVehicle, setInquiryVehicle] = useState('');
-
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
@@ -854,27 +870,56 @@ export function CustomerPortal({
     };
   }, [isCustomer, accountKey]);
 
-  const protectedPages: CustomerPage[] = ['test-drive', 'test-drives', 'inquiries', 'saved', 'notifications', 'profile'];
+  function navigatePortal(patch: Partial<typeof currentEntry>, mode: 'push' | 'replace' = 'push') {
+    const nextHistory =
+      mode === 'replace'
+        ? updateCurrentPortalEntry(history, patch)
+        : pushPortalEntry(history, { ...currentEntry, ...patch });
+    if (nextHistory !== history) {
+      onHistoryChange(nextHistory, mode);
+    }
+  }
+
+  function handlePortalBack(fallbackPage: CustomerPage = 'vehicles') {
+    if (history.index > 0) {
+      const state = typeof window !== 'undefined' ? (window.history.state as { portalNavIndex?: number } | null) : null;
+      if (state && typeof state.portalNavIndex === 'number' && state.portalNavIndex > 0) {
+        window.history.back();
+        return;
+      }
+      const { history: stepped, moved } = stepPortalBack(history);
+      if (moved) {
+        onHistoryChange(stepped, 'replace');
+        return;
+      }
+    }
+    navigatePortal({ page: fallbackPage, inquiryVehicle: '' });
+  }
 
   function protectedNavigate(nextPage: CustomerPage) {
-    if (protectedPages.includes(nextPage) && !isCustomer) onSignIn();
+    if (PROTECTED_PORTAL_PAGES.includes(nextPage) && !isCustomer) onSignIn();
     else {
-      if (nextPage === 'vehicles') setCatalogCategory('All');
       if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
-      if (nextPage === 'inquiries') setInquiryVehicle('');
-      setPage(nextPage);
+      navigatePortal({
+        page: nextPage,
+        catalogCategory: nextPage === 'vehicles' ? 'All' : catalogCategory,
+        inquiryVehicle: nextPage === 'inquiries' ? '' : inquiryVehicle,
+      });
     }
   }
 
   function chooseVehicle(vehicle: PortalVehicle, nextPage: CustomerPage) {
-    setSelectedId(vehicle.id);
-    setSelectedVariant(vehicle.variants[0] ?? '');
+    const nextVariant = vehicle.variants[0] ?? '';
     if (nextPage === 'test-drive' && !isCustomer) {
       onSignIn();
       return;
     }
     if (nextPage === 'test-drive') setBookingAttempt((n) => n + 1);
-    setPage(nextPage);
+    navigatePortal({
+      page: nextPage,
+      selectedId: vehicle.id,
+      selectedVariant: nextVariant,
+    });
   }
 
   function toggleSaved(id: string) {
@@ -930,6 +975,7 @@ export function CustomerPortal({
         vehicles={vehicles}
         savedIds={savedIds}
         onSave={toggleSaved}
+        onCategoryChange={(nextCategory) => navigatePortal({ catalogCategory: nextCategory }, 'replace')}
         onSelect={(vehicle) => chooseVehicle(vehicle, 'details')}
         onTestDrive={(vehicle) => chooseVehicle(vehicle, 'test-drive')}
       />
@@ -953,11 +999,12 @@ export function CustomerPortal({
         </div>
       );
     } else if (page === 'details') {
+      const detailsBackLabel = previousEntry ? getBackTargetLabel(previousEntry, vehicles) : 'Vehicles';
       content = (
         <VehicleDetailsPage
           vehicle={selectedVehicle}
           selectedVariant={selectedVariant}
-          onSelectVariant={setSelectedVariant}
+          onSelectVariant={(variant) => navigatePortal({ selectedVariant: variant }, 'replace')}
           saved={savedIds.includes(selectedVehicle.id)}
           onSave={() => toggleSaved(selectedVehicle.id)}
           onTestDrive={() => protectedNavigate('test-drive')}
@@ -966,15 +1013,20 @@ export function CustomerPortal({
               onSignIn();
               return;
             }
-            setInquiryVehicle(`Toyota ${selectedVehicle.model}`);
-            setPage('inquiries');
+            navigatePortal({
+              page: 'inquiries',
+              inquiryVehicle: `Toyota ${selectedVehicle.model}`,
+            });
           }}
-          onBack={() => setPage('vehicles')}
+          backLabel={detailsBackLabel}
+          onBack={() => handlePortalBack('vehicles')}
         />
       );
     } else if (!isCustomer) {
+      const gateBackLabel = previousEntry ? getBackTargetLabel(previousEntry, vehicles) : 'Vehicles';
       content = (
         <div className="portal-page">
+          <BackBreadcrumb label={`Back to ${gateBackLabel}`} onClick={() => handlePortalBack('vehicles')} />
           <Bezel coreClassName="portal-empty">
             <h3>Customer sign in required</h3>
             <p>Sign in to your Toyota customer account to schedule a test drive.</p>
@@ -983,12 +1035,15 @@ export function CustomerPortal({
         </div>
       );
     } else {
+      const testDriveBackLabel = previousEntry ? getBackTargetLabel(previousEntry, vehicles) : 'Vehicles';
       content = (
         <TestDrivePage
           key={`${selectedVehicle.id}-${bookingAttempt}`}
           vehicle={selectedVehicle}
           initialVariant={selectedVariant}
           isCustomer={isCustomer}
+          backLabel={testDriveBackLabel}
+          onBack={() => handlePortalBack('vehicles')}
           onComplete={() => {
             syncAccountList(
               api.listTestDrives,
@@ -998,17 +1053,35 @@ export function CustomerPortal({
               () => true,
               setTestDrivesAccount,
             );
-            setPage('test-drives');
+            navigatePortal({ page: 'test-drives', inquiryVehicle: '' }, 'replace');
           }}
         />
       );
     }
   } else if (isCustomer && ['test-drives', 'inquiries', 'saved', 'notifications', 'profile'].includes(page)) {
+    let accountBackLabel: string | undefined;
+    let accountOnBack: (() => void) | undefined;
+    if (page === 'saved' || page === 'notifications' || page === 'profile') {
+      accountBackLabel = previousEntry
+        ? getBackTargetLabel(previousEntry, vehicles)
+        : page === 'profile'
+          ? 'Home'
+          : 'My account';
+      accountOnBack = () => handlePortalBack(page === 'profile' ? 'home' : 'profile');
+    } else if (page === 'test-drives' && previousEntry?.page === 'profile') {
+      accountBackLabel = 'My account';
+      accountOnBack = () => handlePortalBack('profile');
+    } else if (page === 'inquiries' && previousEntry?.page === 'details' && inquiryVehicle) {
+      accountBackLabel = getBackTargetLabel(previousEntry, vehicles);
+      accountOnBack = () => handlePortalBack('details');
+    }
     content = (
       <AccountPage
         key={`${accountKey}-${page}`}
         vehicles={vehicles}
         page={page}
+        backLabel={accountBackLabel}
+        onBack={accountOnBack}
         onNavigate={protectedNavigate}
         onChoose={chooseVehicle}
         savedIds={savedIds}
@@ -1059,10 +1132,7 @@ export function CustomerPortal({
         onNavigate={protectedNavigate}
         vehicles={vehicles}
         onSelect={(vehicle) => chooseVehicle(vehicle, 'details')}
-        onCategory={(category) => {
-          setCatalogCategory(category);
-          setPage('vehicles');
-        }}
+        onCategory={(category) => navigatePortal({ page: 'vehicles', catalogCategory: category })}
         onScheduleSupra={() => {
           const supra = findVehicleByModel(vehicles, 'GR Supra');
           if (supra) chooseVehicle(supra, 'test-drive');
@@ -1081,8 +1151,9 @@ export function CustomerPortal({
         onSignIn={onSignIn}
         isCustomer={isCustomer}
         onLogout={() => {
-          if (protectedPages.includes(page)) {
-            setPage('home');
+          const sanitized = sanitizePortalHistoryOnLogout(history);
+          if (sanitized !== history) {
+            onHistoryChange(sanitized, 'replace');
           }
           onLogout();
         }}

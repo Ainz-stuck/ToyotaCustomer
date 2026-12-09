@@ -481,6 +481,9 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
           {submitting ? 'Updating…' : 'Update password'}
         </CtaPill>
+        <button type="button" className="auth-back" onClick={() => onChangeView('sign-in')}>
+          Back to sign in
+        </button>
       </form>
     </>
   );

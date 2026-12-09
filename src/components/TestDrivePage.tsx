@@ -4,7 +4,7 @@ import { api, type PortalVehicle } from '../lib/api';
 import { TEST_DRIVE_SLOTS } from '../lib/config';
 import { todayInManila } from '../lib/test-drive-validation.mjs';
 import { CtaPill, IconCheck } from './Icons';
-import { Bezel, StatusPill, VehicleVisual } from './PortalShared';
+import { BackBreadcrumb, Bezel, StatusPill, VehicleVisual } from './PortalShared';
 
 function BookingSection({ number, title, children }: { number: string; title: string; children: ReactNode }) {
   return (
@@ -24,11 +24,15 @@ export function TestDrivePage({
   vehicle,
   initialVariant,
   isCustomer,
+  backLabel = 'Vehicles',
+  onBack,
   onComplete,
 }: {
   vehicle: PortalVehicle;
   initialVariant: string;
   isCustomer: boolean;
+  backLabel?: string;
+  onBack?: () => void;
   onComplete: () => void;
 }) {
   const [submitted, setSubmitted] = useState(false);
@@ -92,6 +96,7 @@ export function TestDrivePage({
 
   return (
     <div className="portal-page">
+      {onBack && <BackBreadcrumb label={`Back to ${backLabel}`} onClick={onBack} />}
       <section className="portal-page-heading">
         <h1>
           Schedule your <em className="serif-accent">test drive</em>

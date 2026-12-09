@@ -11,20 +11,35 @@ import {
 } from '../lib/api';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUSES } from '../lib/inquiry-validation.mjs';
 import { CtaPill, IconBell, IconBookmark, IconCalendar, IconCheck, IconSearch } from './Icons';
-import { Bezel, type CustomerPage, StatusPill, VehicleCard } from './PortalShared';
+import { BackBreadcrumb, Bezel, type CustomerPage, StatusPill, VehicleCard } from './PortalShared';
 
-function AccountHeading({ title, subtitle }: { title: string; subtitle: string }) {
+function AccountHeading({
+  title,
+  subtitle,
+  backLabel,
+  onBack,
+}: {
+  title: string;
+  subtitle: string;
+  backLabel?: string;
+  onBack?: () => void;
+}) {
   return (
-    <section className="portal-page-heading">
-      <h1>{title}</h1>
-      <span>{subtitle}</span>
-    </section>
+    <>
+      {onBack && <BackBreadcrumb label={`Back to ${backLabel ?? 'My account'}`} onClick={onBack} />}
+      <section className="portal-page-heading">
+        <h1>{title}</h1>
+        <span>{subtitle}</span>
+      </section>
+    </>
   );
 }
 
 export function AccountPage({
   vehicles,
   page,
+  backLabel,
+  onBack,
   onNavigate,
   onChoose,
   savedIds,
@@ -50,6 +65,8 @@ export function AccountPage({
   onChoose: (vehicle: PortalVehicle, page: CustomerPage) => void;
   vehicles: PortalVehicle[];
   page: CustomerPage;
+  backLabel?: string;
+  onBack?: () => void;
   onNavigate: (page: CustomerPage) => void;
   savedIds: string[];
   onRemoveSaved: (id: string) => void;
@@ -86,6 +103,8 @@ export function AccountPage({
         <AccountHeading
           title="Saved vehicles"
           subtitle="Review and compare your preferred Toyota vehicles."
+          backLabel={backLabel}
+          onBack={onBack}
         />
         {savedLoadError ? (
           <p className="auth-alert" role="alert">
@@ -126,6 +145,8 @@ export function AccountPage({
         <AccountHeading
           title="Notifications"
           subtitle="Stay updated with appointments, inquiries, and dealership announcements."
+          backLabel={backLabel}
+          onBack={onBack}
         />
         {noticesLoadError ? (
           <p className="auth-alert" role="alert">
@@ -168,6 +189,8 @@ export function AccountPage({
         <AccountHeading
           title="My test drives"
           subtitle="Review your submitted test-drive requests."
+          backLabel={backLabel}
+          onBack={onBack}
         />
         {testDrivesLoadError ? (
           <p className="auth-alert" role="alert">
@@ -224,6 +247,8 @@ export function AccountPage({
         <AccountHeading
           title="Inquiries & services"
           subtitle="Track your car inquiries alongside vehicle service and repair requests."
+          backLabel={backLabel}
+          onBack={onBack}
         />
         <Bezel coreClassName="profile-form-core">
           <form
@@ -405,6 +430,8 @@ export function AccountPage({
         <AccountHeading
           title="My account & profile"
           subtitle="Manage personal information, account security, and communication preferences."
+          backLabel={backLabel}
+          onBack={onBack}
         />
         {profileLoadError ? (
           <p className="auth-alert" role="alert">
@@ -426,6 +453,8 @@ export function AccountPage({
       <AccountHeading
         title="My account & profile"
         subtitle="Manage personal information, account security, and communication preferences."
+        backLabel={backLabel}
+        onBack={onBack}
       />
       <div className="profile-layout">
         <Bezel coreClassName="profile-aside-core">

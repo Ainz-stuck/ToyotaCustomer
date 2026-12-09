@@ -1613,6 +1613,10 @@
   transform: translateX(-2px);
 }
 
+.portal-page > .breadcrumb-button + .portal-page-heading h1 {
+  margin-top: 0;
+}
+
 .detail-hero {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr;

@@ -9,6 +9,7 @@ export function CatalogPage({
   initialCategory,
   savedIds,
   onSave,
+  onCategoryChange,
   onSelect,
   onTestDrive,
 }: {
@@ -16,12 +17,18 @@ export function CatalogPage({
   vehicles: PortalVehicle[];
   savedIds: string[];
   onSave: (id: string) => void;
+  onCategoryChange?: (category: string) => void;
   onSelect: (vehicle: PortalVehicle) => void;
   onTestDrive: (vehicle: PortalVehicle) => void;
 }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState<CatalogSort>('featured');
+
+  function selectCategory(nextCategory: string) {
+    setCategory(nextCategory);
+    onCategoryChange?.(nextCategory);
+  }
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -81,7 +88,7 @@ export function CatalogPage({
           <button
             type="button"
             className={`catalog-pill ${category === 'All' ? 'active' : ''}`}
-            onClick={() => setCategory('All')}
+            onClick={() => selectCategory('All')}
           >
             All ({vehicles.length})
           </button>
@@ -90,7 +97,7 @@ export function CatalogPage({
               key={cat}
               type="button"
               className={`catalog-pill ${category === cat ? 'active' : ''}`}
-              onClick={() => setCategory(cat)}
+              onClick={() => selectCategory(cat)}
             >
               {cat} ({count})
             </button>
@@ -126,7 +133,7 @@ export function CatalogPage({
             variant="secondary"
             onClick={() => {
               setQuery('');
-              setCategory('All');
+              selectCategory('All');
             }}
           >
             Reset filters

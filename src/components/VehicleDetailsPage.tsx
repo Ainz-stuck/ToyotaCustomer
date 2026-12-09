@@ -1,8 +1,8 @@
 'use client';
 import type { PortalVehicle } from '../lib/api';
 import { formatPrice } from '../lib/format-price.mjs';
-import { CtaPill, IconArrowLeft, IconArrowUpRight, IconCheck, IconHeart } from './Icons';
-import { Bezel, catalogSources, StatusPill, VehicleVisual } from './PortalShared';
+import { CtaPill, IconArrowUpRight, IconCheck, IconHeart } from './Icons';
+import { BackBreadcrumb, Bezel, catalogSources, StatusPill, VehicleVisual } from './PortalShared';
 
 export function VehicleDetailsPage({
   vehicle,
@@ -12,6 +12,7 @@ export function VehicleDetailsPage({
   onSave,
   onTestDrive,
   onInquiry,
+  backLabel = 'Vehicles',
   onBack,
 }: {
   vehicle: PortalVehicle;
@@ -21,6 +22,7 @@ export function VehicleDetailsPage({
   onSave: () => void;
   onTestDrive: () => void;
   onInquiry: () => void;
+  backLabel?: string;
   onBack: () => void;
 }) {
   const specSource = vehicle.specSource ? catalogSources[vehicle.specSource] : null;
@@ -38,10 +40,7 @@ export function VehicleDetailsPage({
 
   return (
     <div className="portal-page">
-      <button type="button" className="breadcrumb-button" onClick={onBack}>
-        <IconArrowLeft />
-        <span>Back to Vehicles / Toyota {vehicle.model}</span>
-      </button>
+      <BackBreadcrumb label={`Back to ${backLabel} / Toyota ${vehicle.model}`} onClick={onBack} />
 
       <section className="detail-hero">
         <Bezel className="detail-hero-bezel" coreClassName="detail-visual-core">

@@ -3,7 +3,16 @@
 import type { ReactNode } from 'react';
 import type { PortalVehicle } from '../lib/api';
 import { formatPrice } from '../lib/format-price.mjs';
-import { IconHeart } from './Icons';
+import { IconArrowLeft, IconHeart } from './Icons';
+
+export function BackBreadcrumb({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="breadcrumb-button" onClick={onClick}>
+      <IconArrowLeft />
+      <span>{label}</span>
+    </button>
+  );
+}
 
 export type CustomerPage =
   | 'home'
