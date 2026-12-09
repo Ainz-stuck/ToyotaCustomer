@@ -1,10 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { IconBookmark, IconCalendar, IconCar, IconMinus, IconPlus, IconSearch, IconUser } from './Icons';
+import { IconBookmark, IconCalendar, IconCar, IconMinus, IconPlus, IconUser } from './Icons';
 import { Bezel } from './PortalShared';
 
 export function HelpPage() {
-  const [query, setQuery] = useState('');
   const [openQuestion, setOpenQuestion] = useState<string | null>('How do I create a customer account?');
   const faqs = [
     [
@@ -23,7 +22,7 @@ export function HelpPage() {
       'How do I schedule a test drive?',
       'Choose Test Drive from navigation, then select a vehicle, date, and preferred time.',
     ],
-  ].filter(([question]) => question.toLowerCase().includes(query.toLowerCase()));
+  ];
 
   const categories = [
     { title: 'Account & Profile', icon: <IconUser /> },
@@ -39,14 +38,6 @@ export function HelpPage() {
           <h1>
             How can we <em className="serif-accent">help</em> you?
           </h1>
-          <label className="help-search-wrap" aria-label="Search help topics">
-            <IconSearch />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search for help, questions, or topics..."
-            />
-          </label>
         </section>
       </Bezel>
 
