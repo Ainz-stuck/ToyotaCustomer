@@ -51,19 +51,6 @@ export function updateCurrentPortalEntry(history, patch) {
   };
 }
 
-export function stepPortalBack(history) {
-  if (history.index <= 0) {
-    return { history, moved: false };
-  }
-  return {
-    history: {
-      ...history,
-      index: history.index - 1,
-    },
-    moved: true,
-  };
-}
-
 export function jumpPortalHistory(history, targetIndex) {
   if (!history.entries.length) return history;
   const clamped = Math.max(0, Math.min(history.entries.length - 1, Math.trunc(targetIndex)));

@@ -24,7 +24,6 @@ export function updateCurrentPortalEntry(
   history: PortalHistory,
   patch: Partial<PortalNavEntry>,
 ): PortalHistory;
-export function stepPortalBack(history: PortalHistory): { history: PortalHistory; moved: boolean };
 export function jumpPortalHistory(history: PortalHistory, targetIndex: number): PortalHistory;
 export function sanitizePortalHistoryOnLogout(history: PortalHistory): PortalHistory;
 export function getBackTargetLabel(entry: PortalNavEntry | null | undefined, vehicles?: PortalVehicle[]): string;

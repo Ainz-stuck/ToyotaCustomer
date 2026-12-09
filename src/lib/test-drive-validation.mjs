@@ -25,7 +25,7 @@ export function parseBearerToken(authorization) {
     : { token: null, invalid: true };
 }
 
-function isFutureSchedule(date, time, now) {
+export function isFutureSchedule(date, time, now = new Date()) {
   const localNow = manilaNow(now);
   const today = localNow.toISOString().slice(0, 10);
   if (date > today) return true;

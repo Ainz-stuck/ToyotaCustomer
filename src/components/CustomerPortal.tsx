@@ -9,11 +9,10 @@ import { DEALERSHIP_NAME } from '../lib/config';
 import {
   DEFAULT_PORTAL_ENTRY,
   getBackTargetLabel,
+  jumpPortalHistory,
   type PortalHistory,
   PROTECTED_PORTAL_PAGES,
   pushPortalEntry,
-  sanitizePortalHistoryOnLogout,
-  stepPortalBack,
   updateCurrentPortalEntry,
 } from '../lib/portal-navigation.mjs';
 import { findVehicleByModel } from '../lib/vehicle-mapper.mjs';
@@ -662,6 +661,40 @@ function syncAccountList<T>(
     });
 }
 
+function syncProfileState(
+  accountKey: string,
+  seq: number,
+  seqRef: { current: number },
+  isActive: () => boolean,
+  setState: (
+    updater:
+      | { key: string; profile: Profile | null; loaded: boolean; error: string }
+      | ((prev: { key: string; profile: Profile | null; loaded: boolean; error: string }) => {
+          key: string;
+          profile: Profile | null;
+          loaded: boolean;
+          error: string;
+        }),
+  ) => void,
+) {
+  api
+    .getProfile()
+    .then((p) => {
+      if (isActive() && seqRef.current === seq) {
+        setState({ key: accountKey, profile: p, loaded: true, error: '' });
+      }
+    })
+    .catch((error: Error) => {
+      if (!isActive() || seqRef.current !== seq) return;
+      setState((prev) => ({
+        key: accountKey,
+        profile: prev.key === accountKey ? prev.profile : null,
+        loaded: true,
+        error: prev.key === accountKey && prev.profile ? '' : error.message,
+      }));
+    });
+}
+
 export function CustomerPortal({
   initialVehicles = [],
   isCustomer,
@@ -822,23 +855,7 @@ export function CustomerPortal({
     } else if (page === 'notifications') {
       syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, () => active, setNoticesAccount);
     } else if (page === 'profile') {
-      const seq = ++profileSeqRef.current;
-      api
-        .getProfile()
-        .then((loadedProfile) => {
-          if (active && profileSeqRef.current === seq) {
-            setProfileAccount({ key: accountKey, profile: loadedProfile, loaded: true, error: '' });
-          }
-        })
-        .catch((error: Error) => {
-          if (!active || profileSeqRef.current !== seq) return;
-          setProfileAccount((prev) => ({
-            key: accountKey,
-            profile: prev.key === accountKey ? prev.profile : null,
-            loaded: true,
-            error: prev.key === accountKey && prev.profile ? '' : error.message,
-          }));
-        });
+      syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, () => active, setProfileAccount);
     }
     return () => {
       active = false;
@@ -848,23 +865,7 @@ export function CustomerPortal({
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
-    const seq = ++profileSeqRef.current;
-    api
-      .getProfile()
-      .then((p) => {
-        if (active && profileSeqRef.current === seq) {
-          setProfileAccount({ key: accountKey, profile: p, loaded: true, error: '' });
-        }
-      })
-      .catch((error: Error) => {
-        if (!active || profileSeqRef.current !== seq) return;
-        setProfileAccount((prev) => ({
-          key: accountKey,
-          profile: prev.key === accountKey ? prev.profile : null,
-          loaded: true,
-          error: prev.key === accountKey && prev.profile ? '' : error.message,
-        }));
-      });
+    syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, () => active, setProfileAccount);
     return () => {
       active = false;
     };
@@ -887,8 +888,8 @@ export function CustomerPortal({
         window.history.back();
         return;
       }
-      const { history: stepped, moved } = stepPortalBack(history);
-      if (moved) {
+      const stepped = jumpPortalHistory(history, history.index - 1);
+      if (stepped !== history) {
         onHistoryChange(stepped, 'replace');
         return;
       }
@@ -1150,13 +1151,7 @@ export function CustomerPortal({
         onNavigate={protectedNavigate}
         onSignIn={onSignIn}
         isCustomer={isCustomer}
-        onLogout={() => {
-          const sanitized = sanitizePortalHistoryOnLogout(history);
-          if (sanitized !== history) {
-            onHistoryChange(sanitized, 'replace');
-          }
-          onLogout();
-        }}
+        onLogout={onLogout}
       />
       <main>
         {logoutError && (

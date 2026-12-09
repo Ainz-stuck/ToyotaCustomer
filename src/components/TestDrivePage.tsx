@@ -2,7 +2,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type PortalVehicle } from '../lib/api';
 import { TEST_DRIVE_SLOTS } from '../lib/config';
-import { todayInManila } from '../lib/test-drive-validation.mjs';
+import { isFutureSchedule, todayInManila } from '../lib/test-drive-validation.mjs';
 import { CtaPill, IconCheck } from './Icons';
 import { BackBreadcrumb, Bezel, StatusPill, VehicleVisual } from './PortalShared';
 
@@ -38,6 +38,8 @@ export function TestDrivePage({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const preferredDateInput = useRef<HTMLInputElement>(null);
+  const [preferredDate, setPreferredDate] = useState('');
+  const [preferredTime, setPreferredTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const variantChoices = useMemo(() => [...vehicle.variants, 'Not sure yet'], [vehicle.variants]);
@@ -136,17 +138,40 @@ export function TestDrivePage({
           <div className="portal-form-grid">
             <label>
               Preferred date
-              <input ref={preferredDateInput} name="date" type="date" required />
+              <input
+                ref={preferredDateInput}
+                name="date"
+                type="date"
+                value={preferredDate}
+                onChange={(event) => {
+                  const nextDate = event.target.value;
+                  setPreferredDate(nextDate);
+                  if (preferredTime && !isFutureSchedule(nextDate, preferredTime)) {
+                    setPreferredTime('');
+                  }
+                }}
+                required
+              />
             </label>
             <label>
               Preferred time
-              <select name="time" required defaultValue="">
+              <select
+                name="time"
+                required
+                value={preferredTime}
+                onChange={(event) => setPreferredTime(event.target.value)}
+              >
                 <option value="" disabled>
                   Select a time slot
                 </option>
-                {TEST_DRIVE_SLOTS.map((slot) => (
-                  <option key={slot}>{slot}</option>
-                ))}
+                {TEST_DRIVE_SLOTS.map((slot) => {
+                  const elapsed = Boolean(preferredDate) && !isFutureSchedule(preferredDate, slot);
+                  return (
+                    <option key={slot} value={slot} disabled={elapsed}>
+                      {elapsed ? `${slot} (Passed)` : slot}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </div>

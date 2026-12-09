@@ -41,6 +41,36 @@ export default function CustomerApp({
     portalHistoryRef.current = portalHistory;
   }, [portalHistory]);
 
+  const resetProtectedHistory = useCallback(() => {
+    const current = portalHistoryRef.current;
+    const sanitized = sanitizePortalHistoryOnLogout(current);
+    if (sanitized === current) return;
+    portalHistoryRef.current = sanitized;
+    setPortalHistory(sanitized);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(
+        { portalAppView: 'portal', portalNavIndex: sanitized.index },
+        '',
+      );
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const syncPortalHistory = useCallback((nextHistory: PortalHistory, mode: 'push' | 'replace') => {
+    const prevPage = portalHistoryRef.current.entries[portalHistoryRef.current.index]?.page;
+    const nextPage = nextHistory.entries[nextHistory.index]?.page;
+    portalHistoryRef.current = nextHistory;
+    setPortalHistory(nextHistory);
+    if (typeof window !== 'undefined') {
+      const payload: HistoryPayload = { portalAppView: 'portal', portalNavIndex: nextHistory.index };
+      if (mode === 'replace') window.history.replaceState(payload, '');
+      else window.history.pushState(payload, '');
+      if (nextPage && nextPage !== prevPage) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     api.getSession().then((s) => {
@@ -52,13 +82,15 @@ export default function CustomerApp({
       if (event === 'PASSWORD_RECOVERY') {
         setAuthStart('reset-password');
         setView('auth');
+      } else if (!mail) {
+        resetProtectedHistory();
       }
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [resetProtectedHistory]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -78,59 +110,46 @@ export default function CustomerApp({
         return;
       }
       setView('portal');
-      const prevPage = portalHistoryRef.current.entries[portalHistoryRef.current.index]?.page;
-      setPortalHistory((prev) => {
-        const jumped = jumpPortalHistory(prev, state.portalNavIndex!);
-        const target = jumped.entries[jumped.index];
-        const nextHistory =
-          !emailRef.current && target && PROTECTED_PORTAL_PAGES.includes(target.page)
-            ? sanitizePortalHistoryOnLogout(jumped)
-            : jumped;
-        if (nextHistory.entries[nextHistory.index]?.page !== prevPage) {
-          window.scrollTo({ top: 0, behavior: 'auto' });
-        }
-        return nextHistory;
-      });
+      const prev = portalHistoryRef.current;
+      const prevPage = prev.entries[prev.index]?.page;
+      const jumped = jumpPortalHistory(prev, state.portalNavIndex);
+      const target = jumped.entries[jumped.index];
+      const sanitized =
+        !emailRef.current && target && PROTECTED_PORTAL_PAGES.includes(target.page);
+      const nextHistory = sanitized ? sanitizePortalHistoryOnLogout(jumped) : jumped;
+      portalHistoryRef.current = nextHistory;
+      setPortalHistory(nextHistory);
+      if (sanitized) {
+        window.history.replaceState(
+          { portalAppView: 'portal', portalNavIndex: nextHistory.index },
+          '',
+        );
+      }
+      if (nextHistory.entries[nextHistory.index]?.page !== prevPage) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
     }
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const syncPortalHistory = useCallback((nextHistory: PortalHistory, mode: 'push' | 'replace') => {
-    const prevPage = portalHistoryRef.current.entries[portalHistoryRef.current.index]?.page;
-    const nextPage = nextHistory.entries[nextHistory.index]?.page;
-    setPortalHistory(nextHistory);
-    if (typeof window !== 'undefined') {
-      const payload: HistoryPayload = { portalAppView: 'portal', portalNavIndex: nextHistory.index };
-      if (mode === 'replace') window.history.replaceState(payload, '');
-      else window.history.pushState(payload, '');
-      if (nextPage && nextPage !== prevPage) {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
-    }
-  }, []);
+  function exitAuth() {
+    const state = typeof window !== 'undefined' ? (window.history.state as HistoryPayload | null) : null;
+    if (state?.portalAppView === 'auth') window.history.back();
+    else setView('portal');
+  }
 
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL?.trim();
   if (view === 'auth') {
     return (
       <AuthFlow
         initialView={authStart}
-        onBack={() => {
-          const state = typeof window !== 'undefined' ? (window.history.state as HistoryPayload | null) : null;
-          if (state?.portalAppView === 'auth') window.history.back();
-          else setView('portal');
-        }}
+        onBack={exitAuth}
         onAuthenticated={(mail) => {
           setEmail(mail);
           setLogoutError('');
-          setView('portal');
-          if (typeof window !== 'undefined') {
-            window.history.replaceState(
-              { portalAppView: 'portal', portalNavIndex: portalHistoryRef.current.index },
-              '',
-            );
-          }
+          exitAuth();
         }}
       />
     );
@@ -159,6 +178,7 @@ export default function CustomerApp({
         try {
           await api.signOut();
           setEmail(null);
+          resetProtectedHistory();
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           setLogoutError(`Logout could not be confirmed: ${message}`);

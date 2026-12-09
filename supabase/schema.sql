@@ -510,6 +510,7 @@ grant select on public.public_vehicles to anon, authenticated;
 revoke all on table public.vehicles from anon, public;
 grant select (id, model, trim_level, year, category, seats, summary, image_url, status,
               published, price, catalog_source, spec_source, variant_details) on public.vehicles to anon;
+-- shortcut: authenticated shares customer and staff roles so Admin staff can read stock_no; split into a staff view if stock numbers become sensitive
 grant select, insert, update, delete on all tables in schema public to authenticated;
 revoke insert on public.test_drives from anon;
 revoke all on public.activity_log from authenticated;

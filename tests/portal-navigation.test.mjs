@@ -6,7 +6,6 @@ import {
   jumpPortalHistory,
   pushPortalEntry,
   sanitizePortalHistoryOnLogout,
-  stepPortalBack,
   updateCurrentPortalEntry,
 } from '../src/lib/portal-navigation.mjs';
 
@@ -33,14 +32,13 @@ test('portal history pushes, deduplicates consecutive entries, truncates forward
   });
   assert.equal(history.index, 3);
 
-  const backOnce = stepPortalBack(history);
-  assert.equal(backOnce.moved, true);
-  assert.equal(backOnce.history.index, 2);
-  assert.equal(backOnce.history.entries[backOnce.history.index].page, 'details');
-  assert.equal(backOnce.history.entries[backOnce.history.index].selectedVariant, '2.8 LTD 4x4 AT');
+  const backOnce = jumpPortalHistory(history, history.index - 1);
+  assert.equal(backOnce.index, 2);
+  assert.equal(backOnce.entries[backOnce.index].page, 'details');
+  assert.equal(backOnce.entries[backOnce.index].selectedVariant, '2.8 LTD 4x4 AT');
 
   // Navigating forward from an earlier index discards stale forward entries.
-  const branched = pushPortalEntry(backOnce.history, { page: 'inquiries', inquiryVehicle: 'Toyota Fortuner' });
+  const branched = pushPortalEntry(backOnce, { page: 'inquiries', inquiryVehicle: 'Toyota Fortuner' });
   assert.equal(branched.entries.length, 4);
   assert.equal(branched.entries[3].page, 'inquiries');
 });
@@ -54,13 +52,22 @@ test('portal history updates current entry in place, clamps popstate jumps, and 
   history = updateCurrentPortalEntry(history, { selectedId: 'vios' });
   assert.equal(history.entries[3].selectedId, 'vios');
 
-  const clamped = jumpPortalHistory(history, 99);
-  assert.equal(clamped.index, 3);
+  assert.equal(jumpPortalHistory(history, 99).index, 3);
+  assert.equal(jumpPortalHistory(history, -5).index, 0);
 
   const loggedOut = sanitizePortalHistoryOnLogout(history);
   assert.equal(loggedOut.entries[loggedOut.index].page, 'home');
   assert.equal(
     loggedOut.entries.some((entry) => entry.page === 'profile' || entry.page === 'saved'),
+    false,
+  );
+
+  // Logging out while viewing a public page strips private entries but stays on that public page.
+  const publicAfterPrivate = pushPortalEntry(history, { page: 'details', selectedId: 'vios' });
+  const loggedOutPublic = sanitizePortalHistoryOnLogout(publicAfterPrivate);
+  assert.equal(loggedOutPublic.entries[loggedOutPublic.index].page, 'details');
+  assert.equal(
+    loggedOutPublic.entries.some((entry) => entry.page === 'profile' || entry.page === 'saved'),
     false,
   );
 });

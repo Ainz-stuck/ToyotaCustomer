@@ -10,6 +10,7 @@ export type TestDriveSubmission = {
   consent: true;
 };
 
+export function isFutureSchedule(date: string, time: string, now?: Date): boolean;
 export function parseTestDriveSubmission(value: unknown, now?: Date): TestDriveSubmission | null;
 export function todayInManila(now?: Date): string;
 export function parseBearerToken(authorization: string | null): { token: string | null; invalid: boolean };
