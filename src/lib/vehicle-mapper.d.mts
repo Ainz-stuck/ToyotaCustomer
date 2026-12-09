@@ -33,4 +33,5 @@ export type PublicVehicleRow = {
 };
 
 export function vehiclePhotoFor(model: string): string | null;
+export function findVehicleByModel<T extends { model: string }>(vehicles: readonly T[], targetModel: string): T | null;
 export function mapPublicVehicleRow(row: PublicVehicleRow): PortalVehicle;

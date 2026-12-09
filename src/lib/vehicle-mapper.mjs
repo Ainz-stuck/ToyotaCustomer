@@ -57,6 +57,12 @@ function parseVariantDetails(raw, fallbackNames, fallbackPrice) {
   return fallbackNames.map((name) => ({ name, price: fallbackPrice, engine: null, transmission: null }));
 }
 
+export function findVehicleByModel(vehicles, targetModel) {
+  const normalized = String(targetModel || '').trim().toLowerCase();
+  if (!normalized) return null;
+  return vehicles.find((v) => String(v.model || '').trim().toLowerCase() === normalized) ?? null;
+}
+
 export function mapPublicVehicleRow(row) {
   const rawPrice = row.price == null ? null : Number(row.price);
   const rawNames = Array.isArray(row.variants)

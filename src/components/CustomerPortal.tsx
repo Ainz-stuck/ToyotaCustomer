@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import grSupraShowroom from '../../public/images/gr-supra-showroom.jpg';
 import { api, type Inquiry, type Notice, type PortalVehicle, type Profile, type TestDrive } from '../lib/api';
 import { DEALERSHIP_NAME } from '../lib/config';
+import { findVehicleByModel } from '../lib/vehicle-mapper.mjs';
 import {
   CtaPill,
   IconArrowLeft,
@@ -362,11 +363,13 @@ function HomePage({
   vehicles,
   onSelect,
   onCategory,
+  onScheduleSupra,
 }: {
   onNavigate: (page: CustomerPage) => void;
   vehicles: PortalVehicle[];
   onSelect: (vehicle: PortalVehicle) => void;
   onCategory: (category: string) => void;
+  onScheduleSupra: () => void;
 }) {
   const [activeVehicleIndex, setActiveVehicleIndex] = useState(0);
   const [rotationPaused, setRotationPaused] = useState(false);
@@ -582,7 +585,7 @@ function HomePage({
           <div className="experience-art">
             <Image
               src={grSupraShowroom}
-              alt="Red Toyota GR Supra parked in an industrial showroom studio"
+              alt="White Toyota GR Supra front view in a studio"
               fill
               sizes="(max-width: 900px) 100vw, 45vw"
               placeholder="blur"
@@ -596,7 +599,7 @@ function HomePage({
               Submit a test drive request in under a minute and coordinate your preferred time slot with our
               dealership team.
             </p>
-            <CtaPill onClick={() => onNavigate('test-drive')}>Schedule a test drive</CtaPill>
+            <CtaPill onClick={onScheduleSupra}>Schedule a test drive</CtaPill>
           </div>
         </Bezel>
       </section>
@@ -1059,6 +1062,11 @@ export function CustomerPortal({
         onCategory={(category) => {
           setCatalogCategory(category);
           setPage('vehicles');
+        }}
+        onScheduleSupra={() => {
+          const supra = findVehicleByModel(vehicles, 'GR Supra');
+          if (supra) chooseVehicle(supra, 'test-drive');
+          else protectedNavigate('test-drive');
         }}
       />
     );
