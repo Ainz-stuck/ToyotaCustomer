@@ -1,6 +1,5 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- vehicle photos use runtime-provided URLs */
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { IconArrowLeft, IconHeart } from '@/components/ui/Icons';
 import type { PortalVehicle } from '@/lib/utils/api';
@@ -14,23 +13,7 @@ export const catalogSources = {
   toyota: { label: 'Toyota Philippines', url: 'https://toyota.com.ph/hilux-fleet' },
 } as const;
 
-export function BackBreadcrumb({
-  label,
-  href,
-  onClick,
-}: {
-  label: string;
-  href?: string;
-  onClick?: () => void;
-}) {
-  if (href && !onClick) {
-    return (
-      <Link href={href} className="breadcrumb-button">
-        <IconArrowLeft />
-        <span>{label}</span>
-      </Link>
-    );
-  }
+export function BackBreadcrumb({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="breadcrumb-button" onClick={onClick}>
       <IconArrowLeft />

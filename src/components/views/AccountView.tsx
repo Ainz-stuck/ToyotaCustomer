@@ -113,6 +113,7 @@ function AccountViewBody({
     profile,
     profileLoaded,
     profileLoadError,
+    goBack,
     refreshAccountTab,
     onInquiryCreated,
     onInquiryCancelled,
@@ -135,14 +136,6 @@ function AccountViewBody({
     refreshAccountTab(tab);
   }, [tab, refreshAccountTab]);
 
-  function stepBack(fallbackHref: string) {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push(fallbackHref);
-    }
-  }
-
   async function runCancel(id: string, action: () => Promise<void>, onSuccess: () => void) {
     if (cancellingId) return;
     setCancelError('');
@@ -162,16 +155,16 @@ function AccountViewBody({
   let onBack: (() => void) | undefined;
   if (tab === 'saved' || tab === 'notifications') {
     backLabel = 'My account';
-    onBack = () => stepBack('/account?tab=profile');
+    onBack = () => goBack('/account?tab=profile');
   } else if (tab === 'profile') {
     backLabel = 'Home';
-    onBack = () => stepBack('/');
+    onBack = () => goBack('/');
   } else if (tab === 'test-drives' && fromParam === 'profile') {
     backLabel = 'My account';
-    onBack = () => stepBack('/account?tab=profile');
+    onBack = () => goBack('/account?tab=profile');
   } else if (tab === 'inquiries' && fromParam === 'details' && initialInquiryVehicle) {
     backLabel = initialInquiryVehicle;
-    onBack = () => stepBack('/catalog');
+    onBack = () => goBack('/catalog');
   }
 
   if (tab === 'saved') {

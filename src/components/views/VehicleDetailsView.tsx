@@ -16,7 +16,13 @@ import { formatPrice } from '@/lib/utils/format-price';
 export function VehicleDetailsView() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const vehicleId = decodeURIComponent(params.id ?? '');
+  const rawId = params.id ?? '';
+  let vehicleId = rawId;
+  try {
+    vehicleId = decodeURIComponent(rawId);
+  } catch {
+    // Keep raw param so malformed percent-encoding falls through to not-found UI.
+  }
   const {
     vehicles,
     vehiclesLoaded,
@@ -25,6 +31,7 @@ export function VehicleDetailsView() {
     isCustomer,
     toggleSaved,
     openSignIn,
+    goBack,
   } = useCustomer();
 
   const [selectedVariant, setSelectedVariant] = useState('');
@@ -74,14 +81,6 @@ export function VehicleDetailsView() {
       ? 'Price not announced'
       : `${vehicle.catalogSource && displayedPrice !== null && !activeVariantObj?.price ? 'From ' : ''}${formatPrice(displayedPrice)}`;
 
-  function handleBack() {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/catalog');
-    }
-  }
-
   function handleScheduleTestDrive() {
     const search = new URLSearchParams({ vehicle: vehicle!.id });
     if (activeVariant) search.set('variant', activeVariant);
@@ -103,7 +102,7 @@ export function VehicleDetailsView() {
 
   return (
     <div className="portal-page">
-      <BackBreadcrumb label={`Back to Vehicles / Toyota ${vehicle.model}`} onClick={handleBack} />
+      <BackBreadcrumb label={`Back to Vehicles / Toyota ${vehicle.model}`} onClick={() => goBack('/catalog')} />
 
       <section className="detail-hero">
         <Bezel className="detail-hero-bezel" coreClassName="detail-visual-core">

@@ -570,6 +570,6 @@ insert into public.vehicles (model, year, category, seats, status, summary) valu
 --    or set staff.user_id / status = 'Active' by hand once.
 -- 3. Test-drive requests go through the Next.js server route, which verifies the
 --    customer session and rate limits before writing with the server-only service role key.
--- 4. For an existing project, run supabase/hardening.sql before deploying code.
+-- 4. For an existing project, run supabase/migrations/20261211000000_hardening.sql before deploying code.
 -- 5. Never expose the service_role key to the browser.
 -- =====================================================================

@@ -235,16 +235,9 @@ export function TestDriveView() {
     isCustomer,
     sessionChecked,
     openSignIn,
+    goBack,
     refreshTestDrives,
   } = useCustomer();
-
-  function handleBack() {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/catalog');
-    }
-  }
 
   if (vehicleLoadError) {
     return (
@@ -283,7 +276,7 @@ export function TestDriveView() {
   if (!isCustomer) {
     return (
       <div className="portal-page">
-        <BackBreadcrumb label="Back" onClick={handleBack} />
+        <BackBreadcrumb label="Back" onClick={() => goBack('/catalog')} />
         <Bezel coreClassName="portal-empty">
           <h3>Customer sign in required</h3>
           <p>Sign in to your Toyota customer account to schedule a test drive.</p>
@@ -299,7 +292,7 @@ export function TestDriveView() {
       vehicle={selectedVehicle}
       initialVariant={requestedVariant}
       isCustomer={isCustomer}
-      onBack={handleBack}
+      onBack={() => goBack('/catalog')}
       onComplete={() => {
         refreshTestDrives();
         router.replace('/account?tab=test-drives');

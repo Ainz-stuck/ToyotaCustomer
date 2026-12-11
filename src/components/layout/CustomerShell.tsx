@@ -69,6 +69,7 @@ type CustomerContextValue = {
   profileLoaded: boolean;
   profileLoadError: string;
   openSignIn: (initialView?: AuthView, nextHref?: string) => void;
+  goBack: (fallbackHref: string) => void;
   toggleSaved: (id: string) => void;
   refreshTestDrives: () => void;
   refreshAccountTab: (tab: AccountTab) => void;
@@ -180,18 +181,25 @@ function PortalHeaderContent({
   isCustomer,
   onSignIn,
   onLogout,
+  onRouteVisit,
 }: {
   initials: string;
   isCustomer: boolean;
   onSignIn: (initialView?: AuthView, nextHref?: string) => void;
   onLogout: () => void;
+  onRouteVisit: (routeKey: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
   const activeTab = searchParams.get('tab') || 'profile';
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onRouteVisit(`${pathname}?${searchKey}`);
+  }, [pathname, searchKey, onRouteVisit]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -560,6 +568,9 @@ export function CustomerShell({
   const profileSeqRef = useRef(0);
   const vehiclesSeqRef = useRef(0);
   const hasVehiclesRef = useRef(hasInitialVehicles);
+  const internalDepthRef = useRef(0);
+  const lastRouteKeyRef = useRef<string | null>(null);
+  const steppingBackRef = useRef(false);
 
   const savedIds = useMemo(
     () => (isCustomer && savedAccount.key === accountKey ? savedAccount.ids : []),
@@ -685,6 +696,34 @@ export function CustomerShell({
     setPendingHref(nextHref ?? null);
     setAuthOpen(true);
   }, []);
+
+  const onRouteVisit = useCallback((routeKey: string) => {
+    if (lastRouteKeyRef.current === null) {
+      lastRouteKeyRef.current = routeKey;
+      return;
+    }
+    if (lastRouteKeyRef.current !== routeKey) {
+      lastRouteKeyRef.current = routeKey;
+      if (steppingBackRef.current) {
+        steppingBackRef.current = false;
+      } else {
+        internalDepthRef.current += 1;
+      }
+    }
+  }, []);
+
+  const goBack = useCallback(
+    (fallbackHref: string) => {
+      if (internalDepthRef.current > 0) {
+        internalDepthRef.current = Math.max(0, internalDepthRef.current - 1);
+        steppingBackRef.current = true;
+        router.back();
+      } else {
+        router.push(fallbackHref);
+      }
+    },
+    [router],
+  );
 
   const refreshTestDrives = useCallback(() => {
     if (!isCustomer) return;
@@ -823,6 +862,7 @@ export function CustomerShell({
       profileLoaded,
       profileLoadError: identityError,
       openSignIn,
+      goBack,
       toggleSaved,
       refreshTestDrives,
       refreshAccountTab,
@@ -854,6 +894,7 @@ export function CustomerShell({
       profileLoaded,
       identityError,
       openSignIn,
+      goBack,
       toggleSaved,
       refreshTestDrives,
       refreshAccountTab,
@@ -915,6 +956,7 @@ export function CustomerShell({
             isCustomer={isCustomer}
             onSignIn={openSignIn}
             onLogout={() => void handleLogout()}
+            onRouteVisit={onRouteVisit}
           />
         </Suspense>
         <main>
