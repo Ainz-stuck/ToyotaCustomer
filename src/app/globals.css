@@ -2741,7 +2741,8 @@
   gap: 16px;
 }
 
-.auth-form > label {
+.auth-form > label,
+.auth-field {
   display: grid;
   align-content: start;
   gap: 7px;

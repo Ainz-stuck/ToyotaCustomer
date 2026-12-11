@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useId, useState } from 'react';
+import { FormEvent, useId, useRef, useState } from 'react';
 import { DEALERSHIP_NAME } from '@/lib/supabase/config';
 import { api } from '@/lib/utils/api';
 import {
@@ -115,7 +115,7 @@ function RequiredLabel({ text, required = true }: { text: string; required?: boo
   );
 }
 
-function AuthTextField({
+function AuthField({
   label,
   name,
   type = 'text',
@@ -129,10 +129,11 @@ function AuthTextField({
   autoFocus,
   required = true,
   className,
+  toggleLabel = 'password',
 }: {
   label: string;
   name: string;
-  type?: 'text' | 'email' | 'tel';
+  type?: 'text' | 'email' | 'tel' | 'password';
   value: string;
   error: string;
   onChange: (value: string) => void;
@@ -143,20 +144,34 @@ function AuthTextField({
   autoFocus?: boolean;
   required?: boolean;
   className?: string;
+  toggleLabel?: string;
 }) {
+  const [visible, setVisible] = useState(false);
+  const inputId = useId();
   const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const isPassword = type === 'password';
   const hasError = Boolean(error);
 
   return (
-    <label className={className}>
-      <RequiredLabel text={label} required={required} />
-      <span className={`auth-input-wrap${hasError ? ' has-error' : ''}`}>
+    <div className={`auth-field${className ? ` ${className}` : ''}`}>
+      <label htmlFor={inputId}>
+        <RequiredLabel text={label} required={required} />
+      </label>
+      <span
+        className={`auth-input-wrap${isPassword ? ' has-toggle' : ''}${hasError ? ' has-error' : ''}`}
+      >
         <input
+          ref={inputRef}
+          id={inputId}
           name={name}
-          type={type}
+          type={isPassword && visible ? 'text' : type}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur}
+          onBlur={(event) => {
+            if (!isPassword || event.relatedTarget !== toggleRef.current) onBlur();
+          }}
           autoComplete={autoComplete}
           placeholder={placeholder}
           inputMode={inputMode}
@@ -166,11 +181,29 @@ function AuthTextField({
           aria-describedby={hasError ? errorId : undefined}
           className={hasError ? 'is-invalid' : undefined}
         />
-        {hasError && (
+        {(hasError || isPassword) && (
           <span className="auth-input-actions">
-            <span className="auth-input-alert" aria-hidden="true">
-              <IconAlertCircle />
-            </span>
+            {hasError && (
+              <span className="auth-input-alert" aria-hidden="true">
+                <IconAlertCircle />
+              </span>
+            )}
+            {isPassword && (
+              <button
+                ref={toggleRef}
+                type="button"
+                className="password-toggle-btn"
+                aria-label={visible ? `Hide ${toggleLabel}` : `Show ${toggleLabel}`}
+                aria-pressed={visible}
+                onMouseDown={(event) => event.preventDefault()}
+                onBlur={(event) => {
+                  if (event.relatedTarget !== inputRef.current) onBlur();
+                }}
+                onClick={() => setVisible((shown) => !shown)}
+              >
+                {visible ? <IconEyeOff /> : <IconEye />}
+              </button>
+            )}
           </span>
         )}
       </span>
@@ -179,80 +212,7 @@ function AuthTextField({
           {error}
         </span>
       )}
-    </label>
-  );
-}
-
-function PasswordField({
-  label,
-  name,
-  value,
-  error,
-  onChange,
-  onBlur,
-  autoComplete,
-  placeholder,
-  autoFocus,
-  required = true,
-  toggleLabel = 'password',
-}: {
-  label: string;
-  name: string;
-  value: string;
-  error: string;
-  onChange: (value: string) => void;
-  onBlur: () => void;
-  autoComplete?: string;
-  placeholder?: string;
-  autoFocus?: boolean;
-  required?: boolean;
-  toggleLabel?: string;
-}) {
-  const [visible, setVisible] = useState(false);
-  const errorId = useId();
-  const hasError = Boolean(error);
-
-  return (
-    <label>
-      <RequiredLabel text={label} required={required} />
-      <span className={`auth-input-wrap has-toggle${hasError ? ' has-error' : ''}`}>
-        <input
-          name={name}
-          type={visible ? 'text' : 'password'}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          required={required}
-          aria-invalid={hasError || undefined}
-          aria-describedby={hasError ? errorId : undefined}
-          className={hasError ? 'is-invalid' : undefined}
-        />
-        <span className="auth-input-actions">
-          {hasError && (
-            <span className="auth-input-alert" aria-hidden="true">
-              <IconAlertCircle />
-            </span>
-          )}
-          <button
-            type="button"
-            className="password-toggle-btn"
-            aria-label={visible ? `Hide ${toggleLabel}` : `Show ${toggleLabel}`}
-            aria-pressed={visible}
-            onClick={() => setVisible((shown) => !shown)}
-          >
-            {visible ? <IconEyeOff /> : <IconEye />}
-          </button>
-        </span>
-      </span>
-      {hasError && (
-        <span id={errorId} className="field-error-text" role="alert">
-          {error}
-        </span>
-      )}
-    </label>
+    </div>
   );
 }
 
@@ -302,7 +262,7 @@ function SignInForm({
             {serverError}
           </div>
         )}
-        <AuthTextField
+        <AuthField
           label="Email address"
           name="email"
           type="email"
@@ -317,9 +277,10 @@ function SignInForm({
           placeholder="name@dealership.com"
           autoFocus
         />
-        <PasswordField
+        <AuthField
           label="Password"
           name="password"
+          type="password"
           value={password}
           error={passwordError}
           onChange={(next) => {
@@ -462,7 +423,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
             Corporate
           </button>
         </div>
-        <AuthTextField
+        <AuthField
           label="First name"
           name="first"
           value={firstName}
@@ -471,7 +432,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           onBlur={() => touch('firstName')}
           autoComplete="given-name"
         />
-        <AuthTextField
+        <AuthField
           label="Last name"
           name="last"
           value={lastName}
@@ -480,7 +441,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           onBlur={() => touch('lastName')}
           autoComplete="family-name"
         />
-        <AuthTextField
+        <AuthField
           className="auth-wide"
           label="Email address"
           name="email"
@@ -494,7 +455,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           onBlur={() => touch('email')}
           autoComplete="email"
         />
-        <AuthTextField
+        <AuthField
           label="Phone number"
           name="phone"
           type="tel"
@@ -510,9 +471,10 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           <RequiredLabel text="Customer type" />
           <input value={customerType} readOnly required />
         </label>
-        <PasswordField
+        <AuthField
           label="Password"
           name="password"
+          type="password"
           value={password}
           error={passwordError}
           onChange={setPassword}
@@ -520,9 +482,10 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           autoComplete="new-password"
           toggleLabel="password"
         />
-        <PasswordField
+        <AuthField
           label="Confirm password"
           name="confirmation"
+          type="password"
           value={confirmation}
           error={confirmError}
           onChange={setConfirmation}
@@ -614,7 +577,7 @@ function ForgotPasswordForm({
             {serverError}
           </div>
         )}
-        <AuthTextField
+        <AuthField
           label="Email address"
           name="email"
           type="email"
@@ -740,9 +703,10 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         <span>Use 8 or more alphanumeric characters with at least one uppercase letter and one number.</span>
       </div>
       <form className="auth-form" onSubmit={submit} noValidate>
-        <PasswordField
+        <AuthField
           label="New password"
           name="password"
+          type="password"
           value={password}
           error={passwordError}
           onChange={(next) => {
@@ -754,9 +718,10 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           autoFocus
           toggleLabel="new password"
         />
-        <PasswordField
+        <AuthField
           label="Confirm new password"
           name="confirmation"
+          type="password"
           value={confirmation}
           error={confirmError}
           onChange={setConfirmation}
