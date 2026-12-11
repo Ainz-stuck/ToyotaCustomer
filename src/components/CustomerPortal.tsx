@@ -788,13 +788,13 @@ export function CustomerPortal({
           setVehiclesLoaded(true);
         });
     };
-    if (!hasInitialVehicles) refreshVehicles();
+    if (api.live || !hasInitialVehicles) refreshVehicles();
     const unsubscribe = api.subscribeTableChanges(['vehicles'], refreshVehicles, 'public-vehicles');
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [hasInitialVehicles]);
+  }, [hasInitialVehicles, accountKey]);
 
   useEffect(() => {
     if (!isCustomer) return;

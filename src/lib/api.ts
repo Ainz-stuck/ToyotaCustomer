@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { formatInquiryDay as day, mapInquiryRow, normalizeInquiryServiceInput } from './inquiry-validation.mjs';
 import { getSupabaseConfig, subscribeSupabaseTables } from './supabase-config.mjs';
+import { validateRegistrationInput } from './registration-validation.mjs';
 import { canCustomerCancelStatus } from './test-drive-validation.mjs';
 import { mapPublicVehicleRow, type PortalVehicle } from './vehicle-mapper.mjs';
 import type { VehicleVariant } from './vehicle-variants.mjs';
@@ -107,11 +108,19 @@ export const api = {
     mem.set('session', { email });
   },
   async signUp(v: { email: string; password: string; firstName: string; lastName: string; phone: string; customerType: string }) {
+    const check = validateRegistrationInput({
+      firstName: v.firstName,
+      lastName: v.lastName,
+      phone: v.phone,
+      password: v.password,
+      confirmation: v.password,
+    });
+    if (!check.ok) throw new Error(check.error);
     if (sb) {
-      const { error } = await sb.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: location.origin, data: { first_name: v.firstName, last_name: v.lastName, phone: v.phone, customer_type: v.customerType } } });
+      const { error } = await sb.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: location.origin, data: { first_name: check.firstName, last_name: check.lastName, phone: check.phone, customer_type: v.customerType } } });
       fail(error); return;
     }
-    mem.set('profile', { firstName: v.firstName, lastName: v.lastName, email: v.email, phone: v.phone, street: '', city: '', province: '' });
+    mem.set('profile', { firstName: check.firstName, lastName: check.lastName, email: v.email, phone: check.phone, street: '', city: '', province: '' });
   },
   async signOut() {
     if (sb) fail((await sb.auth.signOut({ scope: 'local' })).error);

@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, useState } from 'react';
 import { api } from '../lib/api';
+import { validateRegistrationInput } from '../lib/registration-validation.mjs';
 import { CtaPill, IconArrowLeft, IconCheck } from './Icons';
 
 export type AuthView =
@@ -193,21 +194,16 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
     event.preventDefault();
     if (submitting) return;
     const data = new FormData(event.currentTarget);
-    const firstName = String(data.get('first') ?? '').trim();
-    const lastName = String(data.get('last') ?? '').trim();
-    const phone = String(data.get('phone') ?? '').trim();
-    const password = String(data.get('password'));
-    const confirmation = String(data.get('confirmation'));
-    if (!firstName || !lastName) {
-      setError('Enter your first and last name.');
-      return;
-    }
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
-      setError('Use at least 8 characters with an uppercase letter and a number.');
-      return;
-    }
-    if (password !== confirmation) {
-      setError('The passwords do not match.');
+    const password = String(data.get('password') ?? '');
+    const check = validateRegistrationInput({
+      firstName: data.get('first'),
+      lastName: data.get('last'),
+      phone: data.get('phone'),
+      password,
+      confirmation: data.get('confirmation'),
+    });
+    if (!check.ok) {
+      setError(check.error);
       return;
     }
     setError('');
@@ -216,9 +212,9 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
       .signUp({
         email: String(data.get('email') ?? '').trim(),
         password,
-        firstName,
-        lastName,
-        phone,
+        firstName: check.firstName,
+        lastName: check.lastName,
+        phone: check.phone,
         customerType,
       })
       .then(() => onChangeView('account-created'))
@@ -269,7 +265,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         </label>
         <label>
           Phone number
-          <input name="phone" required placeholder="+63 9XX XXX XXXX" />
+          <input name="phone" type="tel" inputMode="numeric" required placeholder="09171234567" />
         </label>
         <label>
           Customer type

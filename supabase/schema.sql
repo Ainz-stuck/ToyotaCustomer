@@ -347,12 +347,15 @@ begin
   -- customer signup: customer site passes first_name etc. in signUp options.data
   if new.raw_user_meta_data ? 'first_name'
      and not exists (select 1 from public.customers where lower(email) = lower(new.email)) then
+    if coalesce(btrim(new.raw_user_meta_data->>'phone'), '') !~ '^[0-9]{11}$' then
+      raise exception 'Phone number must be exactly 11 numeric digits' using errcode = '22023';
+    end if;
     insert into public.customers (user_id, first_name, last_name, email, phone, customer_type)
     values (new.id,
             new.raw_user_meta_data->>'first_name',
             coalesce(new.raw_user_meta_data->>'last_name',''),
             new.email,
-            new.raw_user_meta_data->>'phone',
+            btrim(new.raw_user_meta_data->>'phone'),
             case when new.raw_user_meta_data->>'customer_type' = 'Corporate' then 'Corporate' else 'Individual' end);
   end if;
   return new;
