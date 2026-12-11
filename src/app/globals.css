@@ -387,7 +387,8 @@
   margin-left: auto;
 }
 
-.portal-nav-desktop button {
+.portal-nav-desktop button,
+.portal-nav-desktop a {
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -402,13 +403,15 @@
     background-color 650ms var(--ease-out);
 }
 
-.portal-nav-desktop button:hover {
+.portal-nav-desktop button:hover,
+.portal-nav-desktop a:hover {
   transform: translateY(-1px);
   background: rgba(22, 21, 20, 0.055);
   color: var(--ink);
 }
 
-.portal-nav-desktop button.active {
+.portal-nav-desktop button.active,
+.portal-nav-desktop a.active {
   background: var(--obsidian);
   color: #ffffff;
 }
@@ -490,7 +493,8 @@
   background: #ffffff;
 }
 
-.account-dropdown-inner button {
+.account-dropdown-inner button,
+.account-dropdown-inner a {
   display: flex;
   width: 100%;
   align-items: center;
@@ -506,7 +510,8 @@
   transition: background-color 500ms var(--ease-out), transform 500ms var(--ease-out);
 }
 
-.account-dropdown-inner button:hover {
+.account-dropdown-inner button:hover,
+.account-dropdown-inner a:hover {
   background: var(--paper-muted);
   transform: translateX(2px);
 }
@@ -612,7 +617,8 @@
   transform: translateY(0);
 }
 
-.portal-drawer-item button {
+.portal-drawer-item button,
+.portal-drawer-item a {
   display: flex;
   width: 100%;
   align-items: center;
@@ -628,7 +634,8 @@
   transition: background-color 500ms var(--ease-out), color 500ms var(--ease-out);
 }
 
-.portal-drawer-item button.active {
+.portal-drawer-item button.active,
+.portal-drawer-item a.active {
   background: var(--obsidian);
   color: #ffffff;
 }
@@ -1232,7 +1239,8 @@
   text-transform: uppercase;
 }
 
-.portal-footer-col button {
+.portal-footer-col button,
+.portal-footer-col a {
   width: max-content;
   border: 0;
   background: none;
@@ -1244,7 +1252,8 @@
   transition: transform 600ms var(--ease-out), color 600ms var(--ease-out);
 }
 
-.portal-footer-col button:hover {
+.portal-footer-col button:hover,
+.portal-footer-col a:hover {
   transform: translateX(4px);
   color: #ffffff;
 }
@@ -2404,7 +2413,8 @@
   padding: 10px;
 }
 
-.profile-aside-core button {
+.profile-aside-core button,
+.profile-aside-core a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2419,7 +2429,8 @@
   transition: background-color 500ms var(--ease-out), color 500ms var(--ease-out);
 }
 
-.profile-aside-core button:hover {
+.profile-aside-core button:hover,
+.profile-aside-core a:hover {
   background: var(--paper-muted);
   color: var(--ink);
 }

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { TEST_DRIVE_SLOTS } from '../../../lib/config';
-import { handleTestDrivePatch, handleTestDrivePost } from '../../../lib/test-drive-handler.mjs';
+import { handleTestDrivePatch, handleTestDrivePost } from '@/lib/handlers/test-drive';
+import { TEST_DRIVE_SLOTS } from '@/lib/supabase/config';
 
 export async function POST(request: Request) {
   const result = await handleTestDrivePost(request, {

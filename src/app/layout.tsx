@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
+import { CustomerShell } from '@/components/layout/CustomerShell';
+import { getInitialVehicles } from '@/lib/supabase/vehicles-server';
+import type { PortalVehicle } from '@/lib/utils/api';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -23,11 +26,23 @@ export const metadata: Metadata = {
   description: 'Explore Toyota vehicles, book a test drive and manage your customer account.',
 };
 
+async function ShellWithInitialVehicles({ children }: { children: ReactNode }) {
+  let initialVehicles: PortalVehicle[] = [];
+  try {
+    initialVehicles = await getInitialVehicles();
+  } catch {
+    // Let client refresh fetch when cached SSR fails.
+  }
+  return <CustomerShell initialVehicles={initialVehicles}>{children}</CustomerShell>;
+}
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${instrumentSerif.variable}`}>
       <body>
-        {children}
+        <Suspense fallback={<div className="customer-portal" />}>
+          <ShellWithInitialVehicles>{children}</ShellWithInitialVehicles>
+        </Suspense>
         <div className="film-grain" aria-hidden="true" />
       </body>
     </html>

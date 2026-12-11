@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import {
   handleInquiriesServicesPatch,
   handleInquiriesServicesPost,
-} from '../../../lib/inquiries-services-handler.mjs';
+} from '@/lib/handlers/inquiries-services';
 
 export async function POST(request: Request) {
   const result = await handleInquiriesServicesPost(request, {
