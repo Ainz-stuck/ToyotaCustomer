@@ -198,7 +198,7 @@ function PortalHeaderContent({
   const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    onRouteVisit(`${pathname}?${searchKey}`);
+    onRouteVisit(pathname === '/catalog' ? '/catalog' : `${pathname}?${searchKey}`);
   }, [pathname, searchKey, onRouteVisit]);
 
   useEffect(() => {
@@ -697,6 +697,21 @@ export function CustomerShell({
     setAuthOpen(true);
   }, []);
 
+  useEffect(() => {
+    function handlePopState() {
+      const nextKey =
+        window.location.pathname === '/catalog'
+          ? '/catalog'
+          : `${window.location.pathname}?${window.location.search.replace(/^\?/, '')}`;
+      internalDepthRef.current = Math.max(0, internalDepthRef.current - 1);
+      if (nextKey !== lastRouteKeyRef.current) {
+        steppingBackRef.current = true;
+      }
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const onRouteVisit = useCallback((routeKey: string) => {
     if (lastRouteKeyRef.current === null) {
       lastRouteKeyRef.current = routeKey;
@@ -715,8 +730,6 @@ export function CustomerShell({
   const goBack = useCallback(
     (fallbackHref: string) => {
       if (internalDepthRef.current > 0) {
-        internalDepthRef.current = Math.max(0, internalDepthRef.current - 1);
-        steppingBackRef.current = true;
         router.back();
       } else {
         router.push(fallbackHref);
