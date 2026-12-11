@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(44);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -55,7 +55,11 @@ select ok(
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'inquiries_services'
       and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE')
-      and policyname not in ('staff full access', 'staff_full_access')
+      and policyname not in (
+        'staff insert inquiries services',
+        'staff update inquiries services',
+        'staff delete inquiries services'
+      )
   ),
   'anonymous users have no access and only staff policies can write inquiries_services'
 );
@@ -97,9 +101,9 @@ select ok(
   exists (
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'inquiries_services'
-      and cmd = 'SELECT' and policyname = 'own inquiries services read'
+      and cmd = 'SELECT' and policyname = 'inquiries services read'
   ),
-  'customers have a scoped read policy on inquiries_services'
+  'customers and staff have a single scoped read policy on inquiries_services'
 );
 select ok(
   not has_function_privilege('anon', 'public.is_staff()', 'EXECUTE')
@@ -145,7 +149,7 @@ select ok(
 );
 select ok(
   (
-    select count(*) = 9
+    select count(*) = 10
     from pg_indexes
     where schemaname = 'public'
       and indexname = any(array[
@@ -157,10 +161,11 @@ select ok(
         'test_drive_rate_limits_window_start_idx',
         'inquiries_services_email_lower_idx',
         'saved_vehicles_vehicle_id_idx',
-        'notifications_customer_created_idx'
+        'notifications_customer_created_idx',
+        'activity_log_created_at_idx'
       ])
   ),
-  'foreign keys, RLS filters, public lineup, and rate-limit cleanup columns are indexed'
+  'foreign keys, RLS filters, public lineup, activity log, and rate-limit cleanup columns are indexed'
 );
 select ok(
   pg_get_functiondef('public.is_staff()'::regprocedure) ilike '%(select auth.uid())%'
@@ -169,10 +174,28 @@ select ok(
   and exists (
     select 1 from pg_policies
     where schemaname = 'public' and tablename = 'inquiries_services'
-      and policyname = 'own inquiries services read'
+      and policyname = 'inquiries services read'
       and qual ~* '\(\s*select\s+(public\.)?my_customer_id\(\)'
   ),
   'RLS helpers and policies wrap auth/helper calls in scalar subselects'
+);
+select ok(
+  not exists (
+    select tablename, role_name, eff_cmd
+    from pg_policies p,
+         lateral unnest(p.roles) as role_name,
+         lateral unnest(
+           case p.cmd when 'ALL' then array['SELECT','INSERT','UPDATE','DELETE'] else array[p.cmd] end
+         ) as eff_cmd
+    where p.schemaname = 'public' and p.permissive = 'PERMISSIVE'
+    group by tablename, role_name, eff_cmd
+    having count(*) > 1
+  ),
+  'no public table has duplicate permissive RLS policies for the same role and command'
+);
+select ok(
+  exists (select 1 from pg_constraint where conname = 'inquiries_services_status_check'),
+  'inquiries_services status values are constrained'
 );
 
 select throws_like(

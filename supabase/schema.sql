@@ -68,7 +68,7 @@ $$;
 create or replace function public.protect_customer_columns() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if auth.uid() is not null and not public.is_staff() then
+  if (select auth.uid()) is not null and not public.is_staff() then
     new.user_id := old.user_id;
     new.email   := old.email;
     new.status  := old.status;
@@ -105,7 +105,7 @@ create table public.vehicles (
   updated_at  timestamptz not null default now()
 );
 create index vehicles_public_lineup_idx
-  on public.vehicles (model, year, price asc nulls last, id asc)
+  on public.vehicles (model, year, (jsonb_array_length(variant_details) > 0) desc, price asc nulls last, id asc)
   where published and status in ('Available','Reserved');
 
 create table public.units (                      -- admin "Inventory" page (stock per model)
@@ -244,7 +244,9 @@ create table public.inquiries_services (
   email         text,
   phone         text,
   service_date  date,
-  status        text not null default 'New',
+  status        text not null default 'New'
+                constraint inquiries_services_status_check
+                check (status in ('New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled')),
   created_at    timestamptz not null default now()
 );
 create index inquiries_services_created_at_idx on public.inquiries_services (created_at desc);
@@ -294,15 +296,20 @@ create table public.activity_log (
   status     text not null default 'Complete' check (status in ('Complete','Review needed')),
   created_at timestamptz not null default now()
 );
+create index activity_log_created_at_idx on public.activity_log (created_at desc);
 
 create or replace function public.log_activity() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare actor text;
+declare
+  v_uid uuid := (select auth.uid());
+  actor text;
 begin
-  select full_name into actor from public.staff where user_id = auth.uid();
+  if v_uid is not null then
+    select full_name into actor from public.staff where user_id = v_uid;
+  end if;
   insert into public.activity_log (actor_id, actor_name, action, area)
-  values (auth.uid(),
-          coalesce(actor, case when auth.uid() is null then 'Customer website' else 'Customer' end),
+  values (v_uid,
+          coalesce(actor, case when v_uid is null then 'Customer website' else 'Customer' end),
           case tg_op when 'INSERT' then 'Added ' when 'UPDATE' then 'Updated ' else 'Deleted ' end || tg_argv[0],
           tg_argv[1]);
   return null;
@@ -393,17 +400,24 @@ alter table public.saved_vehicles   enable row level security;
 alter table public.notifications    enable row level security;
 alter table public.activity_log     enable row level security;
 
-create policy "public can view published vehicles" on public.vehicles for select to anon, authenticated
+create policy "public can view published vehicles" on public.vehicles for select to anon
   using (published and status in ('Available','Reserved'));
 
--- staff: full access to dealership data
+-- staff-only tables: single policy covers all commands
 do $$
 declare t text;
 begin
-  foreach t in array array['customers','vehicles','units','sales','test_drives','inquiries_services','notifications'] loop
+  foreach t in array array['units','sales'] loop
     execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
   end loop;
 end $$;
+
+-- shared tables: one permissive policy per command for authenticated (avoids duplicate permissive policy evaluation)
+create policy "vehicles read"         on public.vehicles for select to authenticated
+  using ((select public.is_staff()) or (published and status in ('Available','Reserved')));
+create policy "staff insert vehicles" on public.vehicles for insert to authenticated with check ((select public.is_staff()));
+create policy "staff update vehicles" on public.vehicles for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+create policy "staff delete vehicles" on public.vehicles for delete to authenticated using ((select public.is_staff()));
 
 -- staff table: all staff can read; only admins can write (split writes to avoid duplicate permissive SELECT policies)
 create policy "staff read"         on public.staff for select to authenticated using ((select public.is_staff()));
@@ -414,14 +428,21 @@ create policy "admin delete staff" on public.staff for delete to authenticated u
 -- activity log: staff read only (rows come from triggers)
 create policy "staff read log" on public.activity_log for select to authenticated using ((select public.is_staff()));
 
--- customers: own profile
-create policy "own profile read"   on public.customers for select to authenticated using (user_id = (select auth.uid()));
-create policy "own profile update" on public.customers for update to authenticated
-  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- customers: staff full access + customer own profile read/update
+create policy "customers read"         on public.customers for select to authenticated
+  using ((select public.is_staff()) or user_id = (select auth.uid()));
+create policy "staff insert customers" on public.customers for insert to authenticated with check ((select public.is_staff()));
+create policy "customers update"       on public.customers for update to authenticated
+  using ((select public.is_staff()) or user_id = (select auth.uid()))
+  with check ((select public.is_staff()) or user_id = (select auth.uid()));
+create policy "staff delete customers" on public.customers for delete to authenticated using ((select public.is_staff()));
 
 -- Test-drive requests are written only by the server after auth and rate-limit checks.
-create policy "own test drives" on public.test_drives for select to authenticated
-  using (customer_id = (select public.my_customer_id()));
+create policy "test drives read"         on public.test_drives for select to authenticated
+  using ((select public.is_staff()) or customer_id = (select public.my_customer_id()));
+create policy "staff insert test drives" on public.test_drives for insert to authenticated with check ((select public.is_staff()));
+create policy "staff update test drives" on public.test_drives for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+create policy "staff delete test drives" on public.test_drives for delete to authenticated using ((select public.is_staff()));
 
 drop function if exists public.submit_inquiry_service(uuid, text, text, text, text, text, text, date);
 create or replace function public.submit_inquiry_service(
@@ -495,15 +516,22 @@ begin
 end
 $$;
 
-create policy "own inquiries services read" on public.inquiries_services for select to authenticated
-  using (customer_id = (select public.my_customer_id()));
+create policy "inquiries services read"         on public.inquiries_services for select to authenticated
+  using ((select public.is_staff()) or customer_id = (select public.my_customer_id()));
+create policy "staff insert inquiries services" on public.inquiries_services for insert to authenticated with check ((select public.is_staff()));
+create policy "staff update inquiries services" on public.inquiries_services for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+create policy "staff delete inquiries services" on public.inquiries_services for delete to authenticated using ((select public.is_staff()));
 
--- saved vehicles + notifications: own only
+-- saved vehicles + notifications
 create policy "own saved" on public.saved_vehicles for all to authenticated
   using (customer_id = (select public.my_customer_id())) with check (customer_id = (select public.my_customer_id()));
-create policy "own notifications read"   on public.notifications for select to authenticated using (customer_id = (select public.my_customer_id()));
-create policy "own notifications update" on public.notifications for update to authenticated
-  using (customer_id = (select public.my_customer_id())) with check (customer_id = (select public.my_customer_id()));
+create policy "notifications read"         on public.notifications for select to authenticated
+  using ((select public.is_staff()) or customer_id = (select public.my_customer_id()));
+create policy "staff insert notifications" on public.notifications for insert to authenticated with check ((select public.is_staff()));
+create policy "notifications update"       on public.notifications for update to authenticated
+  using ((select public.is_staff()) or customer_id = (select public.my_customer_id()))
+  with check ((select public.is_staff()) or customer_id = (select public.my_customer_id()));
+create policy "staff delete notifications" on public.notifications for delete to authenticated using ((select public.is_staff()));
 
 -- =====================================================================
 -- Grants (RLS above does the real filtering)

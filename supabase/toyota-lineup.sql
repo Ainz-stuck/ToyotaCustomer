@@ -36,8 +36,9 @@ alter table public.vehicles validate constraint vehicles_catalog_source_check;
 alter table public.vehicles validate constraint vehicles_spec_source_check;
 alter table public.vehicles validate constraint vehicles_variant_details_array;
 
-create index if not exists vehicles_public_lineup_idx
-  on public.vehicles (model, year, price asc nulls last, id asc)
+drop index if exists public.vehicles_public_lineup_idx;
+create index vehicles_public_lineup_idx
+  on public.vehicles (model, year, (jsonb_array_length(variant_details) > 0) desc, price asc nulls last, id asc)
   where published and status in ('Available','Reserved');
 
 create or replace view public.public_vehicles with (security_invoker = true) as

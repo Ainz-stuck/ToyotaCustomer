@@ -13,12 +13,30 @@ create table if not exists public.inquiries_services (
   email text,
   phone text,
   service_date date,
-  status text not null default 'New',
+  status text not null default 'New'
+    constraint inquiries_services_status_check
+    check (status in ('New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled')),
   created_at timestamptz not null default now()
 );
 
 alter table public.inquiries_services
   add column if not exists customer_id uuid references public.customers(id) on delete set null;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.inquiries_services'::regclass and conname = 'inquiries_services_status_check'
+  ) then
+    alter table public.inquiries_services
+      add constraint inquiries_services_status_check
+      check (status in ('New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled'))
+      not valid;
+  end if;
+end $$;
+
+alter table public.inquiries_services
+  validate constraint inquiries_services_status_check;
 
 update public.inquiries_services i
    set customer_id = c.id
@@ -44,23 +62,13 @@ create index if not exists inquiries_services_email_lower_idx
 alter table public.inquiries_services enable row level security;
 
 do $$
+declare
+  staff_expr text;
 begin
   if to_regprocedure('private.is_active_staff()') is not null then
-    drop policy if exists staff_full_access on public.inquiries_services;
-    create policy staff_full_access
-      on public.inquiries_services
-      for all
-      to authenticated
-      using ((select private.is_active_staff()))
-      with check ((select private.is_active_staff()));
+    staff_expr := '(select private.is_active_staff())';
   elsif to_regprocedure('public.is_staff()') is not null then
-    drop policy if exists staff_full_access on public.inquiries_services;
-    create policy staff_full_access
-      on public.inquiries_services
-      for all
-      to authenticated
-      using ((select public.is_staff()))
-      with check ((select public.is_staff()));
+    staff_expr := '(select public.is_staff())';
   else
     create schema if not exists private;
     execute $fn$
@@ -77,18 +85,38 @@ begin
         );
       $body$;
     $fn$;
-    drop policy if exists staff_full_access on public.inquiries_services;
-    create policy staff_full_access
-      on public.inquiries_services
-      for all
-      to authenticated
-      using ((select private.is_active_staff()))
-      with check ((select private.is_active_staff()));
     revoke all on schema private from public, anon;
     revoke all on function private.is_active_staff() from public, anon;
     grant usage on schema private to authenticated;
     grant execute on function private.is_active_staff() to authenticated;
+    staff_expr := '(select private.is_active_staff())';
   end if;
+
+  drop policy if exists staff_full_access on public.inquiries_services;
+  drop policy if exists "staff full access" on public.inquiries_services;
+  drop policy if exists "own inquiries services read" on public.inquiries_services;
+  drop policy if exists "inquiries services read" on public.inquiries_services;
+  drop policy if exists "staff insert inquiries services" on public.inquiries_services;
+  drop policy if exists "staff update inquiries services" on public.inquiries_services;
+  drop policy if exists "staff delete inquiries services" on public.inquiries_services;
+
+  execute format(
+    'create policy "inquiries services read" on public.inquiries_services for select to authenticated using (%s or customer_id = (select public.my_customer_id()))',
+    staff_expr
+  );
+  execute format(
+    'create policy "staff insert inquiries services" on public.inquiries_services for insert to authenticated with check (%s)',
+    staff_expr
+  );
+  execute format(
+    'create policy "staff update inquiries services" on public.inquiries_services for update to authenticated using (%s) with check (%s)',
+    staff_expr,
+    staff_expr
+  );
+  execute format(
+    'create policy "staff delete inquiries services" on public.inquiries_services for delete to authenticated using (%s)',
+    staff_expr
+  );
 
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (
@@ -101,13 +129,6 @@ begin
     execute 'alter publication supabase_realtime add table public.inquiries_services';
   end if;
 end $$;
-
-drop policy if exists "own inquiries services read" on public.inquiries_services;
-create policy "own inquiries services read"
-  on public.inquiries_services
-  for select
-  to authenticated
-  using (customer_id = (select public.my_customer_id()));
 
 drop function if exists public.submit_inquiry_service(uuid, text, text, text, text, text, text, date);
 create or replace function public.submit_inquiry_service(

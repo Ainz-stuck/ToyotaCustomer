@@ -307,7 +307,7 @@ export const api = {
     if (!sb) return mem.get<Profile>('profile', empty);
     const { data, error } = await sb
       .from('customers')
-      .select('*')
+      .select('first_name, last_name, email, phone, street, city, province')
       .eq('user_id', await currentUserId())
       .maybeSingle();
     fail(error);

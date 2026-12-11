@@ -3,7 +3,7 @@
 begin;
 
 drop policy if exists "public can view published vehicles" on public.vehicles;
-create policy "public can view published vehicles" on public.vehicles for select to anon, authenticated
+create policy "public can view published vehicles" on public.vehicles for select to anon
   using (published and status in ('Available','Reserved'));
 
 revoke all on table public.vehicles from anon, public;
@@ -36,15 +36,30 @@ alter view public.public_vehicles set (security_invoker = true);
 alter table public.staff drop constraint if exists staff_email_key;
 create unique index if not exists staff_email_lower_key on public.staff (lower(email));
 
-create index if not exists vehicles_public_lineup_idx
-  on public.vehicles (model, year, price asc nulls last, id asc)
-  where published and status in ('Available','Reserved');
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'vehicles'
+      and column_name = 'variant_details'
+  ) then
+    drop index if exists public.vehicles_public_lineup_idx;
+    create index vehicles_public_lineup_idx
+      on public.vehicles (model, year, (jsonb_array_length(variant_details) > 0) desc, price asc nulls last, id asc)
+      where published and status in ('Available','Reserved');
+  else
+    create index if not exists vehicles_public_lineup_idx
+      on public.vehicles (model, year, price asc nulls last, id asc)
+      where published and status in ('Available','Reserved');
+  end if;
+end $$;
 create index if not exists sales_customer_id_idx on public.sales (customer_id);
 create index if not exists sales_vehicle_id_idx on public.sales (vehicle_id);
 create index if not exists test_drives_customer_created_idx on public.test_drives (customer_id, created_at desc);
 create index if not exists test_drives_vehicle_id_idx on public.test_drives (vehicle_id);
 create index if not exists saved_vehicles_vehicle_id_idx on public.saved_vehicles (vehicle_id);
 create index if not exists notifications_customer_created_idx on public.notifications (customer_id, created_at desc);
+create index if not exists activity_log_created_at_idx on public.activity_log (created_at desc);
 
 create or replace function public.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -75,34 +90,43 @@ end $$;
 
 alter table public.vehicles validate constraint vehicles_price_nonnegative;
 
+do $$
+begin
+  if to_regclass('public.inquiries_services') is not null then
+    if not exists (
+      select 1 from pg_constraint
+      where conrelid = 'public.inquiries_services'::regclass and conname = 'inquiries_services_status_check'
+    ) then
+      alter table public.inquiries_services
+        add constraint inquiries_services_status_check
+        check (status in ('New', 'In progress', 'Waiting parts', 'Completed', 'Cancelled'))
+        not valid;
+    end if;
+    alter table public.inquiries_services validate constraint inquiries_services_status_check;
+  end if;
+end $$;
+
 drop policy if exists "request test drive" on public.test_drives;
 revoke insert on public.test_drives from anon;
-
-drop policy if exists "own profile read" on public.customers;
-create policy "own profile read" on public.customers for select to authenticated
-  using (user_id = (select auth.uid()));
-
-drop policy if exists "own profile update" on public.customers;
-create policy "own profile update" on public.customers for update to authenticated
-  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-
-drop policy if exists "own test drives" on public.test_drives;
-create policy "own test drives" on public.test_drives for select to authenticated
-  using (customer_id = (select public.my_customer_id()));
 
 drop policy if exists "own saved" on public.saved_vehicles;
 create policy "own saved" on public.saved_vehicles for all to authenticated
   using (customer_id = (select public.my_customer_id()))
   with check (customer_id = (select public.my_customer_id()));
 
-drop policy if exists "own notifications read" on public.notifications;
-create policy "own notifications read" on public.notifications for select to authenticated
-  using (customer_id = (select public.my_customer_id()));
-
-drop policy if exists "own notifications update" on public.notifications;
-create policy "own notifications update" on public.notifications for update to authenticated
-  using (customer_id = (select public.my_customer_id()))
-  with check (customer_id = (select public.my_customer_id()));
+create or replace function public.protect_customer_columns() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is not null and not public.is_staff() then
+    new.user_id := old.user_id;
+    new.email   := old.email;
+    new.status  := old.status;
+    new.source  := old.source;
+    new.interest := old.interest;
+    new.last_visit := old.last_visit;
+  end if;
+  return new;
+end $$;
 
 create or replace function public.protect_notification_columns() returns trigger
 language plpgsql set search_path = '' as $$
@@ -119,15 +143,99 @@ drop trigger if exists notifications_protect on public.notifications;
 create trigger notifications_protect before update on public.notifications
   for each row execute function public.protect_notification_columns();
 
-do $$
-declare t text;
+create or replace function public.log_activity() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+  actor text;
 begin
+  if v_uid is not null then
+    select full_name into actor from public.staff where user_id = v_uid;
+  end if;
+  insert into public.activity_log (actor_id, actor_name, action, area)
+  values (v_uid,
+          coalesce(actor, case when v_uid is null then 'Customer website' else 'Customer' end),
+          case tg_op when 'INSERT' then 'Added ' when 'UPDATE' then 'Updated ' else 'Deleted ' end || tg_argv[0],
+          tg_argv[1]);
+  return null;
+end $$;
+
+do $$
+declare
+  t text;
+  staff_expr text;
+begin
+  staff_expr := case
+    when to_regprocedure('private.is_active_staff()') is not null then '(select private.is_active_staff())'
+    else '(select public.is_staff())'
+  end;
+
+  -- shared tables: one permissive policy per command for authenticated
+  drop policy if exists "staff full access" on public.vehicles;
+  drop policy if exists staff_full_access on public.vehicles;
+  drop policy if exists "vehicles read" on public.vehicles;
+  drop policy if exists "staff insert vehicles" on public.vehicles;
+  drop policy if exists "staff update vehicles" on public.vehicles;
+  drop policy if exists "staff delete vehicles" on public.vehicles;
+  execute format('create policy "vehicles read" on public.vehicles for select to authenticated using (%s or (published and status in (''Available'',''Reserved'')))', staff_expr);
+  execute format('create policy "staff insert vehicles" on public.vehicles for insert to authenticated with check (%s)', staff_expr);
+  execute format('create policy "staff update vehicles" on public.vehicles for update to authenticated using (%s) with check (%s)', staff_expr, staff_expr);
+  execute format('create policy "staff delete vehicles" on public.vehicles for delete to authenticated using (%s)', staff_expr);
+
+  drop policy if exists "staff full access" on public.customers;
+  drop policy if exists staff_full_access on public.customers;
+  drop policy if exists "own profile read" on public.customers;
+  drop policy if exists "own profile update" on public.customers;
+  drop policy if exists "customers read" on public.customers;
+  drop policy if exists "staff insert customers" on public.customers;
+  drop policy if exists "customers update" on public.customers;
+  drop policy if exists "staff delete customers" on public.customers;
+  execute format('create policy "customers read" on public.customers for select to authenticated using (%s or user_id = (select auth.uid()))', staff_expr);
+  execute format('create policy "staff insert customers" on public.customers for insert to authenticated with check (%s)', staff_expr);
+  execute format('create policy "customers update" on public.customers for update to authenticated using (%s or user_id = (select auth.uid())) with check (%s or user_id = (select auth.uid()))', staff_expr, staff_expr);
+  execute format('create policy "staff delete customers" on public.customers for delete to authenticated using (%s)', staff_expr);
+
+  drop policy if exists "staff full access" on public.test_drives;
+  drop policy if exists staff_full_access on public.test_drives;
+  drop policy if exists "own test drives" on public.test_drives;
+  drop policy if exists "test drives read" on public.test_drives;
+  drop policy if exists "staff insert test drives" on public.test_drives;
+  drop policy if exists "staff update test drives" on public.test_drives;
+  drop policy if exists "staff delete test drives" on public.test_drives;
+  execute format('create policy "test drives read" on public.test_drives for select to authenticated using (%s or customer_id = (select public.my_customer_id()))', staff_expr);
+  execute format('create policy "staff insert test drives" on public.test_drives for insert to authenticated with check (%s)', staff_expr);
+  execute format('create policy "staff update test drives" on public.test_drives for update to authenticated using (%s) with check (%s)', staff_expr, staff_expr);
+  execute format('create policy "staff delete test drives" on public.test_drives for delete to authenticated using (%s)', staff_expr);
+
+  if to_regclass('public.inquiries_services') is not null then
+    drop policy if exists "staff full access" on public.inquiries_services;
+    drop policy if exists staff_full_access on public.inquiries_services;
+    drop policy if exists "own inquiries services read" on public.inquiries_services;
+    drop policy if exists "inquiries services read" on public.inquiries_services;
+    drop policy if exists "staff insert inquiries services" on public.inquiries_services;
+    drop policy if exists "staff update inquiries services" on public.inquiries_services;
+    drop policy if exists "staff delete inquiries services" on public.inquiries_services;
+    execute format('create policy "inquiries services read" on public.inquiries_services for select to authenticated using (%s or customer_id = (select public.my_customer_id()))', staff_expr);
+    execute format('create policy "staff insert inquiries services" on public.inquiries_services for insert to authenticated with check (%s)', staff_expr);
+    execute format('create policy "staff update inquiries services" on public.inquiries_services for update to authenticated using (%s) with check (%s)', staff_expr, staff_expr);
+    execute format('create policy "staff delete inquiries services" on public.inquiries_services for delete to authenticated using (%s)', staff_expr);
+  end if;
+
   drop policy if exists "staff full access" on public.notifications;
-  create policy "staff full access" on public.notifications for all to authenticated
-    using ((select public.is_staff())) with check ((select public.is_staff()));
+  drop policy if exists staff_full_access on public.notifications;
+  drop policy if exists "own notifications read" on public.notifications;
+  drop policy if exists "own notifications update" on public.notifications;
+  drop policy if exists "notifications read" on public.notifications;
+  drop policy if exists "staff insert notifications" on public.notifications;
+  drop policy if exists "notifications update" on public.notifications;
+  drop policy if exists "staff delete notifications" on public.notifications;
+  execute format('create policy "notifications read" on public.notifications for select to authenticated using (%s or customer_id = (select public.my_customer_id()))', staff_expr);
+  execute format('create policy "staff insert notifications" on public.notifications for insert to authenticated with check (%s)', staff_expr);
+  execute format('create policy "notifications update" on public.notifications for update to authenticated using (%s or customer_id = (select public.my_customer_id())) with check (%s or customer_id = (select public.my_customer_id()))', staff_expr, staff_expr);
+  execute format('create policy "staff delete notifications" on public.notifications for delete to authenticated using (%s)', staff_expr);
 
   if to_regprocedure('private.is_active_staff()') is null then
-    foreach t in array array['customers','vehicles','units','sales','test_drives'] loop
+    foreach t in array array['units','sales'] loop
       execute format('drop policy if exists "staff full access" on public.%I', t);
       execute format('create policy "staff full access" on public.%I for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()))', t);
     end loop;

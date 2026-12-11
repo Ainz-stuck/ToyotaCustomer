@@ -83,18 +83,23 @@ test('fresh and upgrade schemas remove legacy inquiries and enforce inquiries_se
     );
     assert.match(sql, /grant execute on function public\.submit_inquiry_service\([^)]+\) to service_role/i);
     assert.match(sql, /inquiries_services_email_lower_idx/i);
+    assert.match(sql, /inquiries_services_status_check/i);
     assert.match(
       sql,
-      /create policy "own inquiries services read"\s+on public\.inquiries_services[\s\S]*?my_customer_id\(\)/i,
+      /create policy "inquiries services read"\s+on public\.inquiries_services[\s\S]*?my_customer_id\(\)/i,
     );
+    assert.match(sql, /create policy "staff insert inquiries services"\s+on public\.inquiries_services/i);
     assert.match(sql, /revoke all on table public\.inquiries_services from anon/i);
     assert.match(sql, /grant select, insert, update, delete on table public\.inquiries_services to authenticated/i);
   }
-  assert.match(schema, /'inquiries_services'[\s\S]*?create policy "staff full access" on public\.%I[\s\S]*?is_staff\(\)/i);
-  assert.match(
-    inquiriesServices,
-    /create policy staff_full_access\s+on public\.inquiries_services[\s\S]*?is_(?:active_)?staff\(\)/i,
-  );
+  assert.match(schema, /activity_log_created_at_idx/i);
+  assert.match(hardening, /activity_log_created_at_idx/i);
+  assert.match(schema, /jsonb_array_length\(variant_details\) > 0\) desc/i);
+  assert.match(hardening, /jsonb_array_length\(variant_details\) > 0\) desc/i);
+  assert.match(lineup, /jsonb_array_length\(variant_details\) > 0\) desc/i);
+  assert.match(schema, /v_uid uuid := \(select auth\.uid\(\)\)/i);
+  assert.match(hardening, /v_uid uuid := \(select auth\.uid\(\)\)/i);
+  assert.match(hardening, /inquiries_services_status_check/i);
   assert.match(
     schema,
     /alter publication supabase_realtime add table public\.vehicles, public\.test_drives, public\.inquiries_services, public\.notifications/i,
