@@ -1,13 +1,15 @@
 'use client';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useId, useState } from 'react';
 import { DEALERSHIP_NAME } from '@/lib/supabase/config';
 import { api } from '@/lib/utils/api';
 import {
-  isValidRegistrationPassword,
-  REGISTRATION_PASSWORD_ERROR,
-  validateRegistrationInput,
+  getConfirmPasswordError,
+  getNewPasswordError,
+  getSignInPasswordError,
+  isValidRegistrationPhone,
+  REGISTRATION_PHONE_ERROR,
 } from '@/lib/validators/registration';
-import { CtaPill, IconArrowLeft, IconCheck } from '@/components/ui/Icons';
+import { CtaPill, IconAlertCircle, IconArrowLeft, IconCheck } from '@/components/ui/Icons';
 
 export type AuthView =
   | 'sign-in'
@@ -91,26 +93,100 @@ function AuthArtwork({ view }: { view: AuthView }) {
   );
 }
 
+function PasswordField({
+  label,
+  name,
+  value,
+  error,
+  onChange,
+  onBlur,
+  autoComplete,
+  placeholder,
+  autoFocus,
+  allowToggle = false,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  error: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  autoComplete?: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  allowToggle?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  const errorId = useId();
+  const hasError = Boolean(error);
+
+  return (
+    <label>
+      {label}
+      <span
+        className={`password-field${allowToggle ? ' has-toggle' : ''}${hasError ? ' has-error' : ''}`}
+      >
+        <input
+          name={name}
+          type={allowToggle && visible ? 'text' : 'password'}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
+          className={hasError ? 'is-invalid' : undefined}
+        />
+        {(hasError || allowToggle) && (
+          <span className="password-field-actions">
+            {hasError && (
+              <span className="password-field-alert" aria-hidden="true">
+                <IconAlertCircle />
+              </span>
+            )}
+            {allowToggle && (
+              <button type="button" onClick={() => setVisible((shown) => !shown)}>
+                {visible ? 'Hide' : 'Show'}
+              </button>
+            )}
+          </span>
+        )}
+      </span>
+      {hasError && (
+        <span id={errorId} className="field-error-text" role="alert">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
 function SignInForm({
   onAuthenticated,
   onChangeView,
 }: AuthFlowProps & { onChangeView: (view: AuthView) => void }) {
   const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const passwordError = passwordTouched ? getSignInPasswordError(password) : '';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     const data = new FormData(event.currentTarget);
-    const email = String(data.get('email')).trim();
-    const password = String(data.get('password'));
-    if (!email.includes('@')) {
+    const email = String(data.get('email') ?? '').trim();
+    const emailInvalid = !email.includes('@');
+    setPasswordTouched(true);
+    const pwErr = getSignInPasswordError(password);
+    if (emailInvalid) {
       setError('Enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Your password must contain at least 6 characters.');
+    if (pwErr) {
+      setError('');
       return;
     }
     setError('');
@@ -147,20 +223,17 @@ function SignInForm({
             autoFocus
           />
         </label>
-        <label>
-          Password
-          <span className="password-field">
-            <input
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="Enter your password"
-            />
-            <button type="button" onClick={() => setShowPassword((visible) => !visible)}>
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </span>
-        </label>
+        <PasswordField
+          label="Password"
+          name="password"
+          value={password}
+          error={passwordError}
+          onChange={setPassword}
+          onBlur={() => setPasswordTouched(true)}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          allowToggle
+        />
         <div className="auth-form-options">
           <button
             type="button"
@@ -193,33 +266,51 @@ function SignInForm({
 function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
   const [customerType, setCustomerType] = useState<'Individual' | 'Corporate'>('Individual');
   const [error, setError] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [confirmTouched, setConfirmTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const passwordError = passwordTouched ? getNewPasswordError(password) : '';
+  const confirmError = confirmTouched ? getConfirmPasswordError(password, confirmation) : '';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     const data = new FormData(event.currentTarget);
-    const password = String(data.get('password') ?? '');
-    const check = validateRegistrationInput({
-      firstName: data.get('first'),
-      lastName: data.get('last'),
-      phone: data.get('phone'),
-      password,
-      confirmation: data.get('confirmation'),
-    });
-    if (!check.ok) {
-      setError(check.error);
-      return;
+    const firstName = String(data.get('first') ?? '').trim();
+    const lastName = String(data.get('last') ?? '').trim();
+    const email = String(data.get('email') ?? '').trim();
+    const phone = String(data.get('phone') ?? '').trim();
+    const agreed = Boolean(data.get('terms'));
+
+    setPasswordTouched(true);
+    setConfirmTouched(true);
+    const pwErr = getNewPasswordError(password);
+    const cfErr = getConfirmPasswordError(password, confirmation);
+
+    let topError = '';
+    if (!firstName || !lastName) {
+      topError = 'Enter your first and last name.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      topError = 'Enter a valid email address.';
+    } else if (!isValidRegistrationPhone(phone)) {
+      topError = REGISTRATION_PHONE_ERROR;
+    } else if (!agreed) {
+      topError = 'Agree to the Terms & Conditions and Privacy Policy to continue.';
     }
-    setError('');
+
+    setError(topError);
+    if (topError || pwErr || cfErr) return;
+
     setSubmitting(true);
     api
       .signUp({
-        email: String(data.get('email') ?? '').trim(),
+        email,
         password,
-        firstName: check.firstName,
-        lastName: check.lastName,
-        phone: check.phone,
+        firstName,
+        lastName,
+        phone,
         customerType,
       })
       .then(() => onChangeView('account-created'))
@@ -234,7 +325,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         <h2>Create account</h2>
         <span>Enter your information to create a Toyota customer account.</span>
       </div>
-      <form className="auth-form auth-registration" onSubmit={submit}>
+      <form className="auth-form auth-registration" onSubmit={submit} noValidate>
         {error && (
           <div className="auth-alert auth-wide" role="alert">
             {error}
@@ -276,16 +367,26 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           Customer type
           <input value={customerType} readOnly />
         </label>
-        <label>
-          Password
-          <input name="password" type="password" required />
-        </label>
-        <label>
-          Confirm password
-          <input name="confirmation" type="password" required />
-        </label>
+        <PasswordField
+          label="Password"
+          name="password"
+          value={password}
+          error={passwordError}
+          onChange={setPassword}
+          onBlur={() => setPasswordTouched(true)}
+          autoComplete="new-password"
+        />
+        <PasswordField
+          label="Confirm password"
+          name="confirmation"
+          value={confirmation}
+          error={confirmError}
+          onChange={setConfirmation}
+          onBlur={() => setConfirmTouched(true)}
+          autoComplete="new-password"
+        />
         <label className="checkbox-label auth-wide">
-          <input type="checkbox" required />
+          <input name="terms" type="checkbox" required />
           <span>I agree to the Terms & Conditions and Privacy Policy.</span>
         </label>
         <CtaPill className="auth-submit auth-wide" type="submit" disabled={submitting}>
@@ -432,29 +533,29 @@ function CheckEmail({ email, onChangeView }: { email: string; onChangeView: (vie
 }
 
 function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) => void }) {
-  const [error, setError] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [confirmTouched, setConfirmTouched] = useState(false);
+  const [serverPasswordError, setServerPasswordError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const passwordError = (passwordTouched ? getNewPasswordError(password) : '') || serverPasswordError;
+  const confirmError = confirmTouched ? getConfirmPasswordError(password, confirmation) : '';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const data = new FormData(event.currentTarget);
-    const password = String(data.get('password'));
-    const confirmation = String(data.get('confirmation'));
-    if (!isValidRegistrationPassword(password)) {
-      setError(REGISTRATION_PASSWORD_ERROR);
+    setPasswordTouched(true);
+    setConfirmTouched(true);
+    setServerPasswordError('');
+    if (getNewPasswordError(password) || getConfirmPasswordError(password, confirmation)) {
       return;
     }
-    if (password !== confirmation) {
-      setError('The passwords do not match.');
-      return;
-    }
-    setError('');
     setSubmitting(true);
     api
       .updatePassword(password)
       .then(() => onChangeView('password-updated'))
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => setServerPasswordError(e.message))
       .finally(() => setSubmitting(false));
   }
 
@@ -465,20 +566,29 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
         <h2>Reset your password</h2>
         <span>Use 8 or more alphanumeric characters with at least one uppercase letter and one number.</span>
       </div>
-      <form className="auth-form" onSubmit={submit}>
-        {error && (
-          <div className="auth-alert" role="alert">
-            {error}
-          </div>
-        )}
-        <label>
-          New password
-          <input name="password" type="password" autoComplete="new-password" autoFocus />
-        </label>
-        <label>
-          Confirm new password
-          <input name="confirmation" type="password" autoComplete="new-password" />
-        </label>
+      <form className="auth-form" onSubmit={submit} noValidate>
+        <PasswordField
+          label="New password"
+          name="password"
+          value={password}
+          error={passwordError}
+          onChange={(next) => {
+            setPassword(next);
+            if (serverPasswordError) setServerPasswordError('');
+          }}
+          onBlur={() => setPasswordTouched(true)}
+          autoComplete="new-password"
+          autoFocus
+        />
+        <PasswordField
+          label="Confirm new password"
+          name="confirmation"
+          value={confirmation}
+          error={confirmError}
+          onChange={setConfirmation}
+          onBlur={() => setConfirmTouched(true)}
+          autoComplete="new-password"
+        />
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
           {submitting ? 'Updating…' : 'Update password'}
         </CtaPill>

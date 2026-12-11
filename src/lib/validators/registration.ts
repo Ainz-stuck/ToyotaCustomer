@@ -4,6 +4,10 @@ const ALPHANUMERIC_PATTERN = /^[A-Za-z0-9]+$/;
 export const REGISTRATION_PHONE_ERROR = 'Enter an 11-digit phone number using digits (0–9) only.';
 export const REGISTRATION_PASSWORD_ERROR =
   'Use 8 or more alphanumeric characters only (letters and numbers, with at least one uppercase letter and one number).';
+export const SIGN_IN_PASSWORD_ERROR = 'Your password must contain at least 6 characters.';
+export const PASSWORD_REQUIRED_ERROR = 'Enter your password.';
+export const CONFIRM_PASSWORD_REQUIRED_ERROR = 'Confirm your password.';
+export const PASSWORD_MISMATCH_ERROR = 'The passwords do not match.';
 
 export function isValidRegistrationPhone(phone: unknown): boolean {
   return typeof phone === 'string' && PHONE_11_DIGITS_PATTERN.test(phone.trim());
@@ -17,6 +21,21 @@ export function isValidRegistrationPassword(password: unknown): boolean {
     /[A-Z]/.test(password) &&
     /[0-9]/.test(password)
   );
+}
+
+export function getSignInPasswordError(password: string): string {
+  if (!password) return PASSWORD_REQUIRED_ERROR;
+  return password.length < 6 ? SIGN_IN_PASSWORD_ERROR : '';
+}
+
+export function getNewPasswordError(password: string): string {
+  if (!password) return PASSWORD_REQUIRED_ERROR;
+  return isValidRegistrationPassword(password) ? '' : REGISTRATION_PASSWORD_ERROR;
+}
+
+export function getConfirmPasswordError(password: string, confirmation: string): string {
+  if (!confirmation) return CONFIRM_PASSWORD_REQUIRED_ERROR;
+  return password === confirmation ? '' : PASSWORD_MISMATCH_ERROR;
 }
 
 export function validateRegistrationInput({
@@ -48,7 +67,7 @@ export function validateRegistrationInput({
     return { ok: false, error: REGISTRATION_PASSWORD_ERROR };
   }
   if (password !== confirmation) {
-    return { ok: false, error: 'The passwords do not match.' };
+    return { ok: false, error: PASSWORD_MISMATCH_ERROR };
   }
   return {
     ok: true,

@@ -52,6 +52,13 @@ export const IconCheck = (p: IconProps) => (
   <Svg {...p}><path d="M5 13l4.5 4.5L19 7" /></Svg>
 );
 
+export const IconAlertCircle = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v4.5M12 16h.01" />
+  </Svg>
+);
+
 export const IconPlus = (p: IconProps) => (
   <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>
 );

@@ -2743,6 +2743,7 @@
 
 .auth-form > label {
   display: grid;
+  align-content: start;
   gap: 7px;
   color: var(--ink-muted);
   font-size: 11px;
@@ -2770,26 +2771,70 @@
   background: #ffffff;
 }
 
+.auth-form input.is-invalid,
+.auth-form input[aria-invalid='true'] {
+  border-color: var(--crimson);
+  background: #fff7f8;
+}
+
+.auth-form input.is-invalid:focus,
+.auth-form input[aria-invalid='true']:focus {
+  border-color: var(--crimson);
+  box-shadow: 0 0 0 3px rgba(229, 0, 34, 0.12);
+  background: #ffffff;
+}
+
 .password-field {
   position: relative;
   display: block;
 }
 
-.password-field input {
+.password-field.has-error input {
+  padding-right: 42px;
+}
+
+.password-field.has-toggle input {
   padding-right: 64px;
 }
 
-.password-field button {
+.password-field.has-toggle.has-error input {
+  padding-right: 92px;
+}
+
+.password-field-actions {
   position: absolute;
   top: 50%;
   right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateY(-50%);
+}
+
+.password-field-alert {
+  display: inline-flex;
+  color: var(--crimson);
+  pointer-events: none;
+}
+
+.password-field-actions button {
   border: 0;
   background: none;
+  padding: 0;
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 600;
   text-transform: none;
-  transform: translateY(-50%);
+}
+
+.field-error-text {
+  display: block;
+  color: #a4152b;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-transform: none;
 }
 
 .auth-form-options {

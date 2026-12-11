@@ -2,8 +2,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
+  CONFIRM_PASSWORD_REQUIRED_ERROR,
+  getConfirmPasswordError,
+  getNewPasswordError,
+  getSignInPasswordError,
   isValidRegistrationPassword,
   isValidRegistrationPhone,
+  PASSWORD_MISMATCH_ERROR,
+  PASSWORD_REQUIRED_ERROR,
+  REGISTRATION_PASSWORD_ERROR,
+  SIGN_IN_PASSWORD_ERROR,
   validateRegistrationInput,
 } from '@/lib/validators/registration';
 
@@ -100,6 +108,21 @@ test('validateRegistrationInput checks names, 11-digit phone, alphanumeric passw
     }).ok,
     false,
   );
+});
+
+test('inline password field helpers report required, invalid, and mismatch errors cleanly', () => {
+  assert.equal(getSignInPasswordError(''), PASSWORD_REQUIRED_ERROR);
+  assert.equal(getSignInPasswordError('12345'), SIGN_IN_PASSWORD_ERROR);
+  assert.equal(getSignInPasswordError('123456'), '');
+
+  assert.equal(getNewPasswordError(''), PASSWORD_REQUIRED_ERROR);
+  assert.equal(getNewPasswordError('toyota2026'), REGISTRATION_PASSWORD_ERROR);
+  assert.equal(getNewPasswordError('Toyota!2026'), REGISTRATION_PASSWORD_ERROR);
+  assert.equal(getNewPasswordError('Toyota2026'), '');
+
+  assert.equal(getConfirmPasswordError('Toyota2026', ''), CONFIRM_PASSWORD_REQUIRED_ERROR);
+  assert.equal(getConfirmPasswordError('Toyota2026', 'Toyota2025'), PASSWORD_MISMATCH_ERROR);
+  assert.equal(getConfirmPasswordError('Toyota2026', 'Toyota2026'), '');
 });
 
 test('schema and hardening handle_new_user validate 11-digit registration phone metadata', async () => {
