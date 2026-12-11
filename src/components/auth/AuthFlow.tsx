@@ -11,6 +11,7 @@ import {
   getSignInPasswordError,
   TERMS_REQUIRED_ERROR,
 } from '@/lib/validators/registration';
+import { BrandLogo } from '@/components/layout/PortalShared';
 import {
   CtaPill,
   IconAlertCircle,
@@ -34,15 +35,6 @@ type AuthFlowProps = {
   onBack?: () => void;
   initialView?: AuthView;
 };
-
-function AuthBrand() {
-  return (
-    <div className="auth-brand" aria-label="Toyota dealer portal">
-      <span className="auth-brand-emblem">T</span>
-      <span>TOYOTA</span>
-    </div>
-  );
-}
 
 function AuthArtwork({ view }: { view: AuthView }) {
   const messages: Record<AuthView, { eyebrow: string; title: string; copy: string }> = {
@@ -86,7 +78,7 @@ function AuthArtwork({ view }: { view: AuthView }) {
   const message = messages[view];
   return (
     <section className="auth-artwork">
-      <AuthBrand />
+      <BrandLogo tone="dark" className="brand-logo-auth" priority />
       <div className="auth-artwork-content">
         <p className="eyebrow eyebrow-dark">{message.eyebrow}</p>
         <h1>{message.title}</h1>
@@ -761,7 +753,7 @@ export function AuthFlow({
               </button>
             )}
             <div className="auth-mobile-brand">
-              <AuthBrand />
+              <BrandLogo tone="light" className="brand-logo-auth" priority />
             </div>
             {view === 'sign-in' && (
               <SignInForm

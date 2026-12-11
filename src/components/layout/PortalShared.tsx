@@ -1,6 +1,9 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- vehicle photos use runtime-provided URLs */
+import Image from 'next/image';
 import type { ReactNode } from 'react';
+import toyotaGanaLogoDark from '../../../public/images/toyota-gana-logo-dark.png';
+import toyotaGanaLogoLight from '../../../public/images/toyota-gana-logo-light.png';
 import { IconArrowLeft, IconHeart } from '@/components/ui/Icons';
 import type { PortalVehicle } from '@/lib/utils/api';
 import { formatPrice } from '@/lib/utils/format-price';
@@ -12,6 +15,27 @@ export const catalogSources = {
   zigwheels: { label: 'Zigwheels Philippines', url: 'https://www.zigwheels.ph/new-cars/toyota' },
   toyota: { label: 'Toyota Philippines', url: 'https://toyota.com.ph/hilux-fleet' },
 } as const;
+
+export function BrandLogo({
+  tone = 'light',
+  className = '',
+  priority = false,
+}: {
+  tone?: 'light' | 'dark';
+  className?: string;
+  priority?: boolean;
+}) {
+  return (
+    <span className={`brand-logo ${className}`.trim()}>
+      <Image
+        src={tone === 'dark' ? toyotaGanaLogoDark : toyotaGanaLogoLight}
+        alt="Toyota — Global Agri-Food, Hardware & Automotive Group (GANA)"
+        priority={priority}
+        className="brand-logo-img"
+      />
+    </span>
+  );
+}
 
 export function BackBreadcrumb({ label, onClick }: { label: string; onClick: () => void }) {
   return (

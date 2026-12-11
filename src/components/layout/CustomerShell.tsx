@@ -15,7 +15,7 @@ import {
   useState,
 } from 'react';
 import type { AuthView } from '@/components/auth/AuthFlow';
-import { type AccountTab, Bezel } from '@/components/layout/PortalShared';
+import { type AccountTab, Bezel, BrandLogo } from '@/components/layout/PortalShared';
 import {
   CtaPill,
   IconArrowUpRight,
@@ -175,15 +175,6 @@ const portalNavigation: Array<{ id: string; href: string; label: string; protect
   { id: 'help', href: '/help', label: 'Help' },
 ];
 
-function PortalLogo() {
-  return (
-    <div className="portal-logo">
-      <span>T</span>
-      <strong>TOYOTA</strong>
-    </div>
-  );
-}
-
 function PortalHeaderContent({
   initials,
   isCustomer,
@@ -275,7 +266,7 @@ function PortalHeaderContent({
               setAccountOpen(false);
             }}
           >
-            <PortalLogo />
+            <BrandLogo tone="light" className="brand-logo-header" priority />
             <small>Customer Portal</small>
           </Link>
 
@@ -474,7 +465,7 @@ function PortalFooter({
       <div className="portal-footer-inner">
         <div className="portal-footer-grid">
           <div className="portal-footer-brand">
-            <PortalLogo />
+            <BrandLogo tone="dark" className="brand-logo-footer" />
             <p>Explore Toyota vehicles, compare specifications, and schedule personalized test drives with our dealership team.</p>
           </div>
           <div className="portal-footer-col">

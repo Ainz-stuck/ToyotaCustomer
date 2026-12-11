@@ -347,28 +347,30 @@
   flex: none;
 }
 
-.portal-logo {
-  display: flex;
+.brand-logo {
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
+  line-height: 0;
+  flex: none;
 }
 
-.portal-logo > span {
-  display: grid;
-  width: 30px;
-  height: 22px;
-  place-items: center;
-  border: 1.5px solid var(--crimson);
-  border-radius: 50%;
-  color: var(--crimson);
-  font-size: 11px;
-  font-weight: 800;
+.brand-logo-img {
+  display: block;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
 }
 
-.portal-logo strong {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+.brand-logo-header {
+  height: 44px;
+}
+
+.brand-logo-footer {
+  height: 58px;
+}
+
+.brand-logo-auth {
+  height: 54px;
 }
 
 .portal-brand-button small {
@@ -2618,26 +2620,6 @@
   color: #ffffff;
 }
 
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-}
-
-.auth-brand-emblem {
-  display: grid;
-  width: 34px;
-  height: 24px;
-  place-items: center;
-  border: 1.5px solid var(--crimson);
-  border-radius: 50%;
-  color: var(--crimson);
-  font-size: 11px;
-}
-
 .auth-artwork-content {
   margin: auto 0;
 }
@@ -3142,6 +3124,15 @@
     gap: 8px;
     padding: 0 8px 0 14px;
   }
+  .brand-logo-header {
+    height: 38px;
+  }
+  .brand-logo-footer {
+    height: 50px;
+  }
+  .brand-logo-auth {
+    height: 46px;
+  }
   .header-signin-pill {
     min-height: 40px;
     gap: 8px;
@@ -3394,9 +3385,8 @@
     padding: 0 6px 0 12px;
     gap: 6px;
   }
-  .portal-logo strong {
-    font-size: 13px;
-    letter-spacing: 0.12em;
+  .brand-logo-header {
+    height: 34px;
   }
   .account-trigger {
     padding: 4px 10px 4px 4px;
