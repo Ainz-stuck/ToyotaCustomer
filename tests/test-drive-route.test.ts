@@ -40,6 +40,7 @@ function makeSupabaseMock({
   trims = [],
   rateLimitAllowed = true,
   inserted = [],
+  onTrimQuery,
 }: {
   user?: { id: string } | null;
   customer?: Record<string, unknown> | null;
@@ -48,6 +49,7 @@ function makeSupabaseMock({
   trims?: Array<{ trim_level: string }>;
   rateLimitAllowed?: boolean;
   inserted?: Array<Record<string, unknown>>;
+  onTrimQuery?: () => void;
 } = {}) {
   return (_url: string, key: string) => ({
     auth: {
@@ -76,8 +78,10 @@ function makeSupabaseMock({
           }
           return { data: null, error: null };
         },
-        then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
-          resolve({ data: table === 'vehicles' ? trims : null, error: null }),
+        then: (resolve: (value: { data: unknown; error: null }) => unknown) => {
+          if (table === 'vehicles' && selected === 'trim_level') onTrimQuery?.();
+          return resolve({ data: table === 'vehicles' ? trims : null, error: null });
+        },
         insert: async (row: Record<string, unknown>) => {
           inserted.push(row);
           return { error: null };
@@ -115,14 +119,16 @@ test('rejects unauthenticated requests with 401', async () => {
   assert.equal(res.status, 401);
 });
 
-test('accepts a valid JSONB variant_details selection and inserts test drive', async () => {
+test('accepts a valid JSONB variant_details selection without an extra trim_level query', async () => {
   const inserted: Array<Record<string, unknown>> = [];
+  let trimQueries = 0;
   const res = await handleTestDrivePost(makeRequest(validBody, authHeaders), {
     env: validEnv,
     allowedSlots: ['10:00 AM'],
-    createClient: makeSupabaseMock({ inserted }),
+    createClient: makeSupabaseMock({ inserted, onTrimQuery: () => { trimQueries += 1; } }),
   });
   assert.equal(res.status, 201);
+  assert.equal(trimQueries, 0);
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].customer_id, 'cust-1');
   assert.equal(inserted[0].variant, '1.3 XLE CVT');

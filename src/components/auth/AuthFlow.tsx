@@ -1,7 +1,12 @@
-﻿'use client';
+'use client';
 import { FormEvent, useState } from 'react';
+import { DEALERSHIP_NAME } from '@/lib/supabase/config';
 import { api } from '@/lib/utils/api';
-import { validateRegistrationInput } from '@/lib/validators/registration';
+import {
+  isValidRegistrationPassword,
+  REGISTRATION_PASSWORD_ERROR,
+  validateRegistrationInput,
+} from '@/lib/validators/registration';
 import { CtaPill, IconArrowLeft, IconCheck } from '@/components/ui/Icons';
 
 export type AuthView =
@@ -48,7 +53,7 @@ function AuthArtwork({ view }: { view: AuthView }) {
     'forgot-password': {
       eyebrow: 'Account recovery',
       title: 'Get back to your plans faster.',
-      copy: 'Weâ€™ll help you securely restore access to your dealership account.',
+      copy: 'We’ll help you securely restore access to your dealership account.',
     },
     'check-email': {
       eyebrow: 'Email sent',
@@ -62,7 +67,7 @@ function AuthArtwork({ view }: { view: AuthView }) {
     },
     'password-updated': {
       eyebrow: 'All set',
-      title: 'Youâ€™re ready to continue.',
+      title: 'You’re ready to continue.',
       copy: 'Your password has been updated and your account is secure.',
     },
   };
@@ -81,7 +86,7 @@ function AuthArtwork({ view }: { view: AuthView }) {
         <i />
         <i />
       </div>
-      <small>Northside Toyota Â· Customer Portal</small>
+      <small>{DEALERSHIP_NAME} · Customer Portal</small>
     </section>
   );
 }
@@ -166,7 +171,7 @@ function SignInForm({
           </button>
         </div>
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Signing inâ€¦' : 'Sign in'}
+          {submitting ? 'Signing in…' : 'Sign in'}
         </CtaPill>
         <button
           type="button"
@@ -284,7 +289,7 @@ function CreateAccountForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           <span>I agree to the Terms & Conditions and Privacy Policy.</span>
         </label>
         <CtaPill className="auth-submit auth-wide" type="submit" disabled={submitting}>
-          {submitting ? 'Creating accountâ€¦' : 'Create customer account'}
+          {submitting ? 'Creating account…' : 'Create customer account'}
         </CtaPill>
         <button
           type="button"
@@ -331,7 +336,7 @@ function ForgotPasswordForm({
       <div className="auth-heading">
         <p className="eyebrow">Password recovery</p>
         <h2>Forgot your password?</h2>
-        <span>Enter your email and weâ€™ll send reset instructions.</span>
+        <span>Enter your email and we’ll send reset instructions.</span>
       </div>
       <form className="auth-form" onSubmit={submit} noValidate>
         {error && (
@@ -351,7 +356,7 @@ function ForgotPasswordForm({
           />
         </label>
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Sendingâ€¦' : 'Send reset link'}
+          {submitting ? 'Sending…' : 'Send reset link'}
         </CtaPill>
         <button type="button" className="auth-back" onClick={() => onChangeView('sign-in')}>
           Back to sign in
@@ -416,7 +421,7 @@ function CheckEmail({ email, onChangeView }: { email: string; onChangeView: (vie
       )}
       {email && (
         <button type="button" className="auth-back" disabled={resending} onClick={resend}>
-          {resending ? 'Sendingâ€¦' : 'Resend email'}
+          {resending ? 'Sending…' : 'Resend email'}
         </button>
       )}
       <button type="button" className="auth-link" onClick={() => onChangeView('sign-in')}>
@@ -436,8 +441,8 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password'));
     const confirmation = String(data.get('confirmation'));
-    if (password.length < 8) {
-      setError('Choose a password with at least 8 characters.');
+    if (!isValidRegistrationPassword(password)) {
+      setError(REGISTRATION_PASSWORD_ERROR);
       return;
     }
     if (password !== confirmation) {
@@ -458,7 +463,7 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
       <div className="auth-heading">
         <p className="eyebrow">Create a new password</p>
         <h2>Reset your password</h2>
-        <span>Use at least 8 characters for your new password.</span>
+        <span>Use 8 or more alphanumeric characters with at least one uppercase letter and one number.</span>
       </div>
       <form className="auth-form" onSubmit={submit}>
         {error && (
@@ -475,7 +480,7 @@ function ResetPasswordForm({ onChangeView }: { onChangeView: (view: AuthView) =>
           <input name="confirmation" type="password" autoComplete="new-password" />
         </label>
         <CtaPill className="auth-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Updatingâ€¦' : 'Update password'}
+          {submitting ? 'Updating…' : 'Update password'}
         </CtaPill>
         <button type="button" className="auth-back" onClick={() => onChangeView('sign-in')}>
           Back to sign in

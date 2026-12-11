@@ -82,37 +82,40 @@ export async function handleTestDrivePost(
   }
   if (!vehicle) return result('That vehicle is no longer available for requests.', 400);
 
-  const trimsResult = await (service
-    .from('vehicles')
-    .select('trim_level')
-    .eq('model', vehicle.model)
-    .eq('year', vehicle.year)
-    .eq('published', true)
-    .in('status', ['Available', 'Reserved']) as unknown as Promise<{
-      data: Array<{ trim_level?: string | null }> | null;
-      error: { code?: string } | null;
-    }>);
-  const { data: trims, error: trimsError } = trimsResult;
-  if (trimsError) {
-    console.error('Test-drive variant lookup failed:', trimsError.code);
-    return result('Could not confirm the selected vehicle variant.', 500);
-  }
-  const rawVariantDetails = vehicle.variant_details;
-  const jsonVariants = Array.isArray(rawVariantDetails)
-    ? rawVariantDetails
-        .map((item) =>
-          typeof item === 'object' && item !== null && typeof (item as Record<string, unknown>).name === 'string'
-            ? String((item as Record<string, unknown>).name).trim()
-            : '',
-        )
-        .filter(Boolean)
-    : [];
-  const variants = new Set([
-    ...(trims ?? []).map((trim) => trim.trim_level).filter((v): v is string => Boolean(v)),
-    ...jsonVariants,
-  ]);
-  if (submission.variant !== 'Not sure yet' && !variants.has(submission.variant)) {
-    return result('Choose a valid variant for this vehicle.', 400);
+  if (submission.variant !== 'Not sure yet') {
+    const rawVariantDetails = vehicle.variant_details;
+    const jsonVariants = Array.isArray(rawVariantDetails)
+      ? rawVariantDetails
+          .map((item) =>
+            typeof item === 'object' && item !== null && typeof (item as Record<string, unknown>).name === 'string'
+              ? String((item as Record<string, unknown>).name).trim()
+              : '',
+          )
+          .filter(Boolean)
+      : [];
+    if (!jsonVariants.includes(submission.variant)) {
+      const trimsResult = await (service
+        .from('vehicles')
+        .select('trim_level')
+        .eq('model', vehicle.model)
+        .eq('year', vehicle.year)
+        .eq('published', true)
+        .in('status', ['Available', 'Reserved']) as unknown as Promise<{
+          data: Array<{ trim_level?: string | null }> | null;
+          error: { code?: string } | null;
+        }>);
+      const { data: trims, error: trimsError } = trimsResult;
+      if (trimsError) {
+        console.error('Test-drive variant lookup failed:', trimsError.code);
+        return result('Could not confirm the selected vehicle variant.', 500);
+      }
+      const trimSet = new Set(
+        (trims ?? []).map((trim) => trim.trim_level).filter((v): v is string => Boolean(v)),
+      );
+      if (!trimSet.has(submission.variant)) {
+        return result('Choose a valid variant for this vehicle.', 400);
+      }
+    }
   }
 
   const rateLimitHashes = createTestDriveRateLimitHashes(

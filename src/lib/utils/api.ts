@@ -9,7 +9,13 @@ import {
   type InquiryInput,
   type InquiryStatus,
 } from '@/lib/validators/inquiry';
-import { validateRegistrationInput } from '@/lib/validators/registration';
+import {
+  isValidRegistrationPassword,
+  isValidRegistrationPhone,
+  REGISTRATION_PASSWORD_ERROR,
+  REGISTRATION_PHONE_ERROR,
+  validateRegistrationInput,
+} from '@/lib/validators/registration';
 import { canCustomerCancelStatus } from '@/lib/validators/test-drive';
 import { mapPublicVehicleRow, type PortalVehicle, type PublicVehicleRow } from '@/lib/vehicles/mapper';
 import type { VehicleVariant } from '@/lib/vehicles/variants';
@@ -199,6 +205,7 @@ export const api = {
     return true;
   },
   async updatePassword(password: string) {
+    if (!isValidRegistrationPassword(password)) throw new Error(REGISTRATION_PASSWORD_ERROR);
     if (sb) fail((await sb.auth.updateUser({ password })).error);
   },
 
@@ -326,26 +333,30 @@ export const api = {
   async saveProfile(p: Profile) {
     const firstName = p.firstName.trim();
     if (!firstName) throw new Error('First name is required.');
-    const normalized = { ...p, firstName, lastName: p.lastName.trim() };
+    const phone = p.phone.trim();
+    if (phone && !isValidRegistrationPhone(phone)) {
+      throw new Error(REGISTRATION_PHONE_ERROR);
+    }
+    const normalized = { ...p, firstName, lastName: p.lastName.trim(), phone };
     if (!sb) {
       mem.set('profile', normalized);
       return;
     }
-    fail(
-      (
-        await sb
-          .from('customers')
-          .update({
-            first_name: normalized.firstName,
-            last_name: normalized.lastName,
-            phone: normalized.phone,
-            street: normalized.street,
-            city: normalized.city,
-            province: normalized.province,
-          })
-          .eq('user_id', await currentUserId())
-      ).error,
-    );
+    const { data, error } = await sb
+      .from('customers')
+      .update({
+        first_name: normalized.firstName,
+        last_name: normalized.lastName,
+        phone: normalized.phone,
+        street: normalized.street,
+        city: normalized.city,
+        province: normalized.province,
+      })
+      .eq('user_id', await currentUserId())
+      .select('id')
+      .maybeSingle();
+    fail(error);
+    if (!data) throw new Error('Customer profile not found.');
   },
 
   // ----- notifications -----

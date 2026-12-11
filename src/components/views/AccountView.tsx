@@ -652,7 +652,13 @@ function AccountViewBody({
               </label>
               <label>
                 Mobile number
-                <input name="phone" defaultValue={profile?.phone} />
+                <input
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="09171234567"
+                  defaultValue={profile?.phone}
+                />
               </label>
               <label className="portal-full">
                 Street address

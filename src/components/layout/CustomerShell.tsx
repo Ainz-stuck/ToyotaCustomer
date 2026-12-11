@@ -106,6 +106,7 @@ function syncAccountList<T>(
   seqRef: { current: number },
   isActive: () => boolean,
   setState: (updater: AccountListState<T> | ((prev: AccountListState<T>) => AccountListState<T>)) => void,
+  onDone?: () => void,
 ) {
   fetchList()
     .then((items) => {
@@ -121,6 +122,9 @@ function syncAccountList<T>(
         loaded: true,
         error: prev.key === accountKey && prev.items.length > 0 ? '' : error.message,
       }));
+    })
+    .finally(() => {
+      if (!isActive() || seqRef.current === seq) onDone?.();
     });
 }
 
@@ -139,6 +143,7 @@ function syncProfileState(
           error: string;
         }),
   ) => void,
+  onDone?: () => void,
 ) {
   api
     .getProfile()
@@ -155,6 +160,9 @@ function syncProfileState(
         loaded: true,
         error: prev.key === accountKey && prev.profile ? '' : error.message,
       }));
+    })
+    .finally(() => {
+      if (!isActive() || seqRef.current === seq) onDone?.();
     });
 }
 
@@ -567,6 +575,7 @@ export function CustomerShell({
   const savedSeqRef = useRef(0);
   const profileSeqRef = useRef(0);
   const vehiclesSeqRef = useRef(0);
+  const inFlightRef = useRef(new Set<string>());
   const hasVehiclesRef = useRef(hasInitialVehicles);
   const internalDepthRef = useRef(0);
   const lastRouteKeyRef = useRef<string | null>(null);
@@ -660,28 +669,44 @@ export function CustomerShell({
     };
   }, [isCustomer, accountKey]);
 
+  const fetchAccountResource = useCallback(
+    (tab: Exclude<AccountTab, 'saved'>, force = false, isActive: () => boolean = () => true) => {
+      if (!isCustomer) return;
+      const inflightKey = `${accountKey}:${tab}`;
+      if (!force && inFlightRef.current.has(inflightKey)) return;
+      inFlightRef.current.add(inflightKey);
+      const done = () => {
+        inFlightRef.current.delete(inflightKey);
+      };
+      if (tab === 'inquiries') {
+        syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, isActive, setInquiriesAccount, done);
+      } else if (tab === 'test-drives') {
+        syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, isActive, setTestDrivesAccount, done);
+      } else if (tab === 'notifications') {
+        syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, isActive, setNoticesAccount, done);
+      } else {
+        syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, isActive, setProfileAccount, done);
+      }
+    },
+    [isCustomer, accountKey],
+  );
+
   useEffect(() => {
     if (!isCustomer) return;
     let active = true;
     const isActive = () => active;
-    const refreshInquiries = () =>
-      syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, isActive, setInquiriesAccount);
-    const refreshTestDrivesList = () =>
-      syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, isActive, setTestDrivesAccount);
-    const refreshNotices = () =>
-      syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, isActive, setNoticesAccount);
 
-    refreshInquiries();
-    refreshTestDrivesList();
-    refreshNotices();
-    syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, isActive, setProfileAccount);
+    fetchAccountResource('inquiries', false, isActive);
+    fetchAccountResource('test-drives', false, isActive);
+    fetchAccountResource('notifications', false, isActive);
+    fetchAccountResource('profile', false, isActive);
 
     const unsubscribe = api.subscribeTableChanges(
       ['inquiries_services', 'test_drives', 'notifications'],
       (table) => {
-        if (table === 'inquiries_services') refreshInquiries();
-        else if (table === 'test_drives') refreshTestDrivesList();
-        else if (table === 'notifications') refreshNotices();
+        if (table === 'inquiries_services') fetchAccountResource('inquiries', true, isActive);
+        else if (table === 'test_drives') fetchAccountResource('test-drives', true, isActive);
+        else if (table === 'notifications') fetchAccountResource('notifications', true, isActive);
       },
       `customer-live-${accountKey}`,
     );
@@ -689,7 +714,7 @@ export function CustomerShell({
       active = false;
       unsubscribe();
     };
-  }, [isCustomer, accountKey]);
+  }, [isCustomer, accountKey, fetchAccountResource]);
 
   const openSignIn = useCallback((initialView: AuthView = 'sign-in', nextHref?: string) => {
     setAuthStart(initialView);
@@ -739,31 +764,14 @@ export function CustomerShell({
   );
 
   const refreshTestDrives = useCallback(() => {
-    if (!isCustomer) return;
-    syncAccountList(
-      api.listTestDrives,
-      accountKey,
-      ++testDrivesSeqRef.current,
-      testDrivesSeqRef,
-      () => true,
-      setTestDrivesAccount,
-    );
-  }, [isCustomer, accountKey]);
+    fetchAccountResource('test-drives', true);
+  }, [fetchAccountResource]);
 
   const refreshAccountTab = useCallback(
     (tab: AccountTab) => {
-      if (!isCustomer) return;
-      if (tab === 'inquiries') {
-        syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, () => true, setInquiriesAccount);
-      } else if (tab === 'test-drives') {
-        syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, () => true, setTestDrivesAccount);
-      } else if (tab === 'notifications') {
-        syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, () => true, setNoticesAccount);
-      } else if (tab === 'profile') {
-        syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, () => true, setProfileAccount);
-      }
+      if (tab !== 'saved') fetchAccountResource(tab, false);
     },
-    [isCustomer, accountKey],
+    [fetchAccountResource],
   );
 
   const toggleSaved = useCallback(
