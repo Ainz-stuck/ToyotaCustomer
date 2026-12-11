@@ -173,6 +173,24 @@ revoke all on function public.my_customer_id() from public, anon, authenticated;
 grant execute on function public.is_staff() to authenticated;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.my_customer_id() to authenticated;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.raw_user_meta_data ? 'first_name'
+     and not exists (select 1 from public.customers where lower(email) = lower(new.email)) then
+    if coalesce(btrim(new.raw_user_meta_data->>'phone'), '') !~ '^[0-9]{11}$' then
+      raise exception 'Phone number must be exactly 11 numeric digits' using errcode = '22023';
+    end if;
+    insert into public.customers (user_id, first_name, last_name, email, phone, customer_type)
+    values (new.id,
+            new.raw_user_meta_data->>'first_name',
+            coalesce(new.raw_user_meta_data->>'last_name',''),
+            new.email,
+            btrim(new.raw_user_meta_data->>'phone'),
+            case when new.raw_user_meta_data->>'customer_type' = 'Corporate' then 'Corporate' else 'Individual' end);
+  end if;
+  return new;
+end $$;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.link_confirmed_user() from public, anon, authenticated;
 revoke all on function public.log_activity() from public, anon, authenticated;

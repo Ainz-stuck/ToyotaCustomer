@@ -102,7 +102,9 @@ test('validateRegistrationInput checks names, 11-digit phone, alphanumeric passw
   );
 });
 
-test('schema handle_new_user validates 11-digit registration phone metadata', async () => {
-  const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
-  assert.match(schema, /create or replace function public\.handle_new_user[\s\S]*?\^\[0-9\]\{11\}\$/i);
+test('schema and hardening handle_new_user validate 11-digit registration phone metadata', async () => {
+  for (const sqlPath of ['../supabase/schema.sql', '../supabase/hardening.sql']) {
+    const sql = await readFile(new URL(sqlPath, import.meta.url), 'utf8');
+    assert.match(sql, /create or replace function public\.handle_new_user[\s\S]*?\^\[0-9\]\{11\}\$/i);
+  }
 });
