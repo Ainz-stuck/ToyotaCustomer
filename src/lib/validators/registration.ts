@@ -1,5 +1,6 @@
 const PHONE_11_DIGITS_PATTERN = /^\d{11}$/;
 const ALPHANUMERIC_PATTERN = /^[A-Za-z0-9]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const REGISTRATION_PHONE_ERROR = 'Enter an 11-digit phone number using digits (0–9) only.';
 export const REGISTRATION_PASSWORD_ERROR =
@@ -8,6 +9,10 @@ export const SIGN_IN_PASSWORD_ERROR = 'Your password must contain at least 6 cha
 export const PASSWORD_REQUIRED_ERROR = 'Enter your password.';
 export const CONFIRM_PASSWORD_REQUIRED_ERROR = 'Confirm your password.';
 export const PASSWORD_MISMATCH_ERROR = 'The passwords do not match.';
+export const AUTH_EMAIL_REQUIRED_ERROR = 'Enter your email address.';
+export const AUTH_EMAIL_INVALID_ERROR = 'Enter a valid email address.';
+export const PHONE_REQUIRED_ERROR = 'Enter your 11-digit phone number.';
+export const TERMS_REQUIRED_ERROR = 'Agree to the Terms & Conditions and Privacy Policy to continue.';
 
 export function isValidRegistrationPhone(phone: unknown): boolean {
   return typeof phone === 'string' && PHONE_11_DIGITS_PATTERN.test(phone.trim());
@@ -21,6 +26,22 @@ export function isValidRegistrationPassword(password: unknown): boolean {
     /[A-Z]/.test(password) &&
     /[0-9]/.test(password)
   );
+}
+
+export function getRequiredNameError(value: string, label: string): string {
+  return value.trim() ? '' : `Enter your ${label}.`;
+}
+
+export function getAuthEmailError(email: string): string {
+  const clean = email.trim();
+  if (!clean) return AUTH_EMAIL_REQUIRED_ERROR;
+  return EMAIL_PATTERN.test(clean) ? '' : AUTH_EMAIL_INVALID_ERROR;
+}
+
+export function getRegistrationPhoneError(phone: string): string {
+  const clean = phone.trim();
+  if (!clean) return PHONE_REQUIRED_ERROR;
+  return isValidRegistrationPhone(clean) ? '' : REGISTRATION_PHONE_ERROR;
 }
 
 export function getSignInPasswordError(password: string): string {

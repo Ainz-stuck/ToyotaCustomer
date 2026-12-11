@@ -2,15 +2,22 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
+  AUTH_EMAIL_INVALID_ERROR,
+  AUTH_EMAIL_REQUIRED_ERROR,
   CONFIRM_PASSWORD_REQUIRED_ERROR,
+  getAuthEmailError,
   getConfirmPasswordError,
   getNewPasswordError,
+  getRegistrationPhoneError,
+  getRequiredNameError,
   getSignInPasswordError,
   isValidRegistrationPassword,
   isValidRegistrationPhone,
   PASSWORD_MISMATCH_ERROR,
   PASSWORD_REQUIRED_ERROR,
+  PHONE_REQUIRED_ERROR,
   REGISTRATION_PASSWORD_ERROR,
+  REGISTRATION_PHONE_ERROR,
   SIGN_IN_PASSWORD_ERROR,
   validateRegistrationInput,
 } from '@/lib/validators/registration';
@@ -110,7 +117,18 @@ test('validateRegistrationInput checks names, 11-digit phone, alphanumeric passw
   );
 });
 
-test('inline password field helpers report required, invalid, and mismatch errors cleanly', () => {
+test('inline auth field helpers report required, invalid, and mismatch errors cleanly', () => {
+  assert.equal(getRequiredNameError('   ', 'first name'), 'Enter your first name.');
+  assert.equal(getRequiredNameError('Aiko', 'first name'), '');
+
+  assert.equal(getAuthEmailError(''), AUTH_EMAIL_REQUIRED_ERROR);
+  assert.equal(getAuthEmailError('not-an-email'), AUTH_EMAIL_INVALID_ERROR);
+  assert.equal(getAuthEmailError('aiko@example.com'), '');
+
+  assert.equal(getRegistrationPhoneError(''), PHONE_REQUIRED_ERROR);
+  assert.equal(getRegistrationPhoneError('091712345'), REGISTRATION_PHONE_ERROR);
+  assert.equal(getRegistrationPhoneError('09171234567'), '');
+
   assert.equal(getSignInPasswordError(''), PASSWORD_REQUIRED_ERROR);
   assert.equal(getSignInPasswordError('12345'), SIGN_IN_PASSWORD_ERROR);
   assert.equal(getSignInPasswordError('123456'), '');

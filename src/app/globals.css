@@ -2752,7 +2752,18 @@
   text-transform: uppercase;
 }
 
-.auth-form input {
+.auth-label-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.required-star {
+  color: var(--crimson);
+  font-weight: 700;
+}
+
+.auth-form input:not([type='checkbox']) {
   width: 100%;
   min-height: 46px;
   border: 1px solid var(--hairline);
@@ -2764,44 +2775,46 @@
   font-size: 14px;
   font-weight: 400;
   text-transform: none;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
-.auth-form input:focus {
+.auth-form input:not([type='checkbox']):focus {
   border-color: var(--ink);
   background: #ffffff;
 }
 
-.auth-form input.is-invalid,
-.auth-form input[aria-invalid='true'] {
+.auth-form input:not([type='checkbox']).is-invalid,
+.auth-form input:not([type='checkbox'])[aria-invalid='true'] {
   border-color: var(--crimson);
+  box-shadow: 0 0 0 3px rgba(229, 0, 34, 0.14);
   background: #fff7f8;
 }
 
-.auth-form input.is-invalid:focus,
-.auth-form input[aria-invalid='true']:focus {
+.auth-form input:not([type='checkbox']).is-invalid:focus,
+.auth-form input:not([type='checkbox'])[aria-invalid='true']:focus {
   border-color: var(--crimson);
-  box-shadow: 0 0 0 3px rgba(229, 0, 34, 0.12);
+  box-shadow: 0 0 0 4px rgba(229, 0, 34, 0.2);
   background: #ffffff;
 }
 
-.password-field {
+.auth-input-wrap {
   position: relative;
   display: block;
 }
 
-.password-field.has-error input {
+.auth-input-wrap.has-error input {
   padding-right: 42px;
 }
 
-.password-field.has-toggle input {
-  padding-right: 64px;
+.auth-input-wrap.has-toggle input {
+  padding-right: 44px;
 }
 
-.password-field.has-toggle.has-error input {
-  padding-right: 92px;
+.auth-input-wrap.has-toggle.has-error input {
+  padding-right: 74px;
 }
 
-.password-field-actions {
+.auth-input-actions {
   position: absolute;
   top: 50%;
   right: 12px;
@@ -2811,30 +2824,59 @@
   transform: translateY(-50%);
 }
 
-.password-field-alert {
+.auth-input-alert {
   display: inline-flex;
   color: var(--crimson);
   pointer-events: none;
 }
 
-.password-field-actions button {
+.password-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: transparent;
   padding: 0;
   color: var(--ink-muted);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: none;
+  cursor: pointer;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink);
+  background: rgba(15, 17, 19, 0.06);
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .field-error-text {
-  display: block;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
   color: #a4152b;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.45;
   text-transform: none;
+}
+
+.field-error-text svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.checkbox-field-wrap {
+  display: grid;
+  gap: 6px;
 }
 
 .auth-form-options {
@@ -2859,6 +2901,11 @@
   width: 16px !important;
   min-height: 16px !important;
   accent-color: var(--crimson);
+}
+
+.checkbox-label input[aria-invalid='true'] {
+  outline: 2px solid rgba(229, 0, 34, 0.45);
+  outline-offset: 2px;
 }
 
 .auth-link,
