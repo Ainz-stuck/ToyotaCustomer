@@ -31,6 +31,7 @@
   body {
     min-width: 320px;
     min-height: 100dvh;
+    overflow-x: clip;
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans), system-ui, sans-serif;
@@ -317,7 +318,7 @@
 
 .portal-header-wrap {
   position: sticky;
-  top: 16px;
+  top: calc(16px + env(safe-area-inset-top));
   z-index: 35;
   width: min(1240px, calc(100% - 32px));
   margin: 16px auto -82px;
@@ -470,7 +471,7 @@
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 244px;
+  width: min(244px, calc(100vw - 32px));
   z-index: 38;
   animation: dropdown-enter 450ms var(--ease-out) both;
 }
@@ -583,10 +584,12 @@
   z-index: 33;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 100dvh;
-  padding: 96px 24px 36px;
-  background: rgba(250, 248, 244, 0.9);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(96px + env(safe-area-inset-top)) 24px calc(36px + env(safe-area-inset-bottom));
+  background: rgba(250, 248, 244, 0.92);
   backdrop-filter: blur(28px);
   opacity: 0;
   pointer-events: none;
@@ -601,7 +604,9 @@
 .portal-drawer-list {
   display: grid;
   gap: 6px;
+  width: 100%;
   max-width: 420px;
+  margin: auto 0;
 }
 
 .portal-drawer-item {
@@ -1195,12 +1200,13 @@
 
 .experience-copy .cta-pill {
   width: max-content;
+  max-width: 100%;
 }
 
 /* Editorial Footer */
 .portal-footer {
   background: var(--obsidian);
-  padding: 88px 0 44px;
+  padding: 88px 0 calc(44px + env(safe-area-inset-bottom));
   color: #ffffff;
 }
 
@@ -1717,9 +1723,11 @@
 
 .detail-price a {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  width: max-content;
+  width: fit-content;
+  max-width: 100%;
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
@@ -2408,9 +2416,12 @@
 }
 
 .profile-aside-core {
+  padding: 10px;
+}
+
+.profile-aside-core > aside {
   display: grid;
   gap: 4px;
-  padding: 10px;
 }
 
 .profile-aside-core button,
@@ -3007,6 +3018,20 @@
 }
 
 /* Responsive Breakpoints */
+@media (max-width: 1180px) {
+  .portal-header {
+    gap: 12px;
+    padding: 0 10px 0 16px;
+  }
+  .portal-brand-button small {
+    display: none;
+  }
+  .portal-nav-desktop button,
+  .portal-nav-desktop a {
+    padding: 8px 11px;
+  }
+}
+
 @media (max-width: 1080px) {
   .portal-nav-desktop {
     display: none;
@@ -3044,6 +3069,9 @@
     padding-left: 0;
     padding-top: 28px;
   }
+  .choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .help-categories {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3052,6 +3080,10 @@
   }
   .account-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .portal-footer-grid {
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 32px;
   }
 }
 
@@ -3064,6 +3096,12 @@
   .hero-vehicle {
     min-height: 400px;
   }
+  .detail-visual-core .vehicle-visual {
+    min-height: 320px;
+  }
+  .catalog-toolbar-top {
+    grid-template-columns: 1fr 200px;
+  }
   .experience-banner {
     grid-template-columns: 1fr;
   }
@@ -3073,8 +3111,14 @@
   .profile-layout {
     grid-template-columns: 1fr;
   }
-  .profile-aside-core {
+  .profile-aside-core > aside {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .portal-footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .portal-footer-brand {
+    grid-column: 1 / -1;
   }
   .auth-shell {
     grid-template-columns: 1fr;
@@ -3090,16 +3134,13 @@
 @media (max-width: 767px) {
   .portal-header-wrap {
     width: calc(100% - 24px);
-    top: 12px;
+    top: calc(12px + env(safe-area-inset-top));
     margin: 12px auto -74px;
   }
   .portal-header {
     height: 62px;
     gap: 8px;
     padding: 0 8px 0 14px;
-  }
-  .portal-brand-button small {
-    display: none;
   }
   .header-signin-pill {
     min-height: 40px;
@@ -3110,6 +3151,11 @@
   .header-signin-pill .cta-pill-circle {
     width: 32px;
     height: 32px;
+  }
+  .portal-drawer-item button,
+  .portal-drawer-item a {
+    font-size: 20px;
+    padding: 12px 14px;
   }
   .portal-hero,
   .portal-section,
@@ -3141,6 +3187,93 @@
     flex-direction: column;
     align-items: flex-start;
   }
+  .portal-hero-actions,
+  .portal-hero-actions .cta-pill,
+  .experience-copy .cta-pill,
+  .profile-actions .cta-pill,
+  .booking-submit {
+    width: 100%;
+  }
+  .portal-hero-actions .cta-pill,
+  .experience-copy .cta-pill,
+  .profile-actions .cta-pill,
+  .booking-submit {
+    justify-content: space-between;
+  }
+  .profile-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .profile-actions span {
+    margin-right: 0;
+  }
+  /* Prevent iOS Safari focus auto-zoom on form controls */
+  .auth-form input:not([type='checkbox']),
+  .catalog-search-box input,
+  .catalog-sort-field select,
+  .portal-form-grid input,
+  .portal-form-grid select,
+  .portal-form-grid textarea {
+    font-size: 16px;
+  }
+  /* Mobile touch targets (>= 40-44px) */
+  .catalog-pill,
+  .request-cancel-trigger,
+  .request-cancel-keep,
+  .request-cancel-danger {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+  .breadcrumb-button,
+  .auth-exit {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+  .password-toggle-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .auth-input-wrap.has-toggle input {
+    padding-right: 48px;
+  }
+  .auth-input-wrap.has-toggle.has-error input {
+    padding-right: 80px;
+  }
+  /* Single-row horizontal scroll rails for Catalog pills and Profile shortcuts */
+  .catalog-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .catalog-pills::-webkit-scrollbar,
+  .profile-aside-core > aside::-webkit-scrollbar {
+    display: none;
+  }
+  .catalog-pill {
+    flex: none;
+    white-space: nowrap;
+  }
+  .profile-aside-core {
+    padding: 8px;
+  }
+  .profile-aside-core > aside {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+  .profile-aside-core button,
+  .profile-aside-core a {
+    flex: none;
+    white-space: nowrap;
+    min-height: 42px;
+    padding: 10px 14px;
+  }
   .featured-bento,
   .catalog-grid,
   .category-bento,
@@ -3152,7 +3285,6 @@
   .account-metrics,
   .help-categories,
   .portal-footer-grid,
-  .profile-aside-core,
   .auth-registration {
     grid-template-columns: 1fr;
   }
@@ -3172,8 +3304,26 @@
   }
   .featured-bento-lead .vehicle-visual,
   .detail-visual-core .vehicle-visual {
-    min-height: 250px;
-    height: 250px;
+    min-height: 240px;
+    height: 240px;
+  }
+  .detail-visual-caption {
+    flex-wrap: wrap;
+  }
+  .detail-summary-core,
+  .detail-card-core,
+  .booking-section-core,
+  .profile-form-core {
+    padding: 20px;
+  }
+  .catalog-toolbar-core {
+    padding: 16px;
+  }
+  .account-metric-core {
+    padding: 16px;
+  }
+  .portal-confirmation-core {
+    padding: 36px 20px;
   }
   .hero-vehicle {
     min-height: 320px;
@@ -3197,8 +3347,26 @@
   .detail-spec-ledger {
     grid-template-columns: 1fr;
   }
+  .inquiry-queue-head {
+    align-items: stretch;
+  }
+  .inquiry-queue-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .inquiry-list-core article,
+  .notification-list-core article {
+    padding: 16px 18px;
+  }
   .notification-list-core article {
     grid-template-columns: 28px 1fr;
+  }
+  .notification-list-core time {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 2px;
   }
   .inquiry-list-core article {
     grid-template-columns: 1fr;
@@ -3206,11 +3374,7 @@
   .request-row-actions {
     justify-content: flex-start;
   }
-  .notification-list-core time {
-    display: none;
-  }
   .booking-submit {
-    width: 100%;
     justify-self: stretch;
   }
   .auth-page {
@@ -3218,6 +3382,51 @@
   }
   .auth-panel {
     padding: 64px 20px 28px;
+  }
+  .auth-exit {
+    top: 14px;
+    left: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .portal-header {
+    padding: 0 6px 0 12px;
+    gap: 6px;
+  }
+  .portal-logo strong {
+    font-size: 13px;
+    letter-spacing: 0.12em;
+  }
+  .account-trigger {
+    padding: 4px 10px 4px 4px;
+  }
+  .header-signin-pill {
+    padding: 3px 3px 3px 10px;
+    gap: 6px;
+  }
+  .hero-vehicle-top {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+  }
+  .hero-vehicle-controls button {
+    width: 36px;
+    height: 36px;
+  }
+  .selected-vehicle {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .selected-vehicle .vehicle-visual.compact {
+    width: 100%;
+    height: 140px;
+  }
+  .account-metrics {
+    gap: 10px;
+  }
+  .account-metric-core strong {
+    font-size: 24px;
   }
 }
 

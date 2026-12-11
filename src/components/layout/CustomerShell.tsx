@@ -229,11 +229,16 @@ function PortalHeaderContent({
 
   useEffect(() => {
     if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') setMenuOpen(false);
     }
     document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, [menuOpen]);
 
   function isNavActive(id: string): boolean {

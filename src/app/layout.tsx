@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
 import { type ReactNode, Suspense } from 'react';
 import { CustomerShell } from '@/components/layout/CustomerShell';
@@ -24,6 +24,12 @@ const instrumentSerif = Instrument_Serif({
 export const metadata: Metadata = {
   title: 'Toyota Dealership',
   description: 'Explore Toyota vehicles, book a test drive and manage your customer account.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 async function ShellWithInitialVehicles({ children }: { children: ReactNode }) {
