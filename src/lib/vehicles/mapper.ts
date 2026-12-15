@@ -39,7 +39,7 @@ const TOYOTA_VEHICLE_PHOTOS: Record<string, string> = {
   bz4x: 'https://content.toyota.com.ph/uploads/prices/981/002_981_1762496113831_000.webp',
   camry: 'https://content.toyota.com.ph/uploads/prices/1015/002_1015_1776941087004_000.webp',
   coaster: 'https://content.toyota.com.ph/uploads/prices/449/002_449_1732271751092_000.webp',
-  'commuter deluxe': 'https://content.toyota.com.ph/uploads/prices/953/002_953_1764823152132_000.webp',
+  'commuter deluxe': '/images/vehicles/commuter-deluxe.png',
   'corolla altis': 'https://content.toyota.com.ph/uploads/prices/1016/002_1016_1776942263728_000.webp',
   'corolla cross': 'https://content.toyota.com.ph/uploads/prices/784/002_784_1732184240610_000.webp',
   fortuner: 'https://content.toyota.com.ph/uploads/prices/913/002_913_1733805355275_000.webp',
@@ -70,6 +70,17 @@ const TOYOTA_VEHICLE_PHOTOS: Record<string, string> = {
   'yaris cross': 'https://content.toyota.com.ph/uploads/prices/959/002_959_1754043258295_000.webp',
   zenix: 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp',
 };
+
+const LEGACY_OPAQUE_VEHICLE_URLS: Record<string, string> = {
+  'https://content.toyota.com.ph/uploads/prices/953/002_953_1764823152132_000.webp':
+    '/images/vehicles/commuter-deluxe.png',
+};
+
+function resolveVehicleImageUrl(rawUrl: string | null | undefined, model: string): string | null {
+  const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+  if (trimmed) return LEGACY_OPAQUE_VEHICLE_URLS[trimmed] ?? trimmed;
+  return vehiclePhotoFor(model);
+}
 
 export function vehiclePhotoFor(model: string): string | null {
   return TOYOTA_VEHICLE_PHOTOS[String(model || '').trim().toLowerCase().replace(/^toyota\s+/, '')] ?? null;
@@ -132,7 +143,7 @@ export function mapPublicVehicleRow(row: PublicVehicleRow): PortalVehicle {
     specSource: row.spec_source === 'toyota' || row.spec_source === 'zigwheels' ? row.spec_source : null,
     availability: row.availability,
     summary: row.summary ?? '',
-    imageUrl: row.image_url || vehiclePhotoFor(row.model),
+    imageUrl: resolveVehicleImageUrl(row.image_url, row.model),
     variants,
     variantDetails,
   };
