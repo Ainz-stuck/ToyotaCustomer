@@ -30,7 +30,8 @@ export function BrandLogo({
       <Image
         src={tone === 'dark' ? toyotaGanaLogoDark : toyotaGanaLogoLight}
         alt="Toyota — Global Agri-Food, Hardware & Automotive Group (GANA)"
-        priority={priority}
+        preload={priority}
+        sizes="(max-width: 767px) 115px, 140px"
         className="brand-logo-img"
       />
     </span>

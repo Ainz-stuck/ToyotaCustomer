@@ -202,19 +202,24 @@ function PortalHeaderContent({
 
   useEffect(() => {
     if (!accountOpen) return;
+    function closeAccount() {
+      setAccountOpen(false);
+    }
     function handleOutside(event: MouseEvent) {
       if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
-        setAccountOpen(false);
+        closeAccount();
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setAccountOpen(false);
+      if (event.key === 'Escape') closeAccount();
     }
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEscape);
+    window.addEventListener('popstate', closeAccount);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('popstate', closeAccount);
     };
   }, [accountOpen]);
 
@@ -222,13 +227,24 @@ function PortalHeaderContent({
     if (!menuOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const desktopQuery = window.matchMedia('(min-width: 1081px)');
+    function closeMenu() {
+      setMenuOpen(false);
+    }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key === 'Escape') closeMenu();
+    }
+    function handleDesktopChange(event: MediaQueryListEvent) {
+      if (event.matches) closeMenu();
     }
     document.addEventListener('keydown', handleEscape);
+    window.addEventListener('popstate', closeMenu);
+    desktopQuery.addEventListener('change', handleDesktopChange);
     return () => {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('popstate', closeMenu);
+      desktopQuery.removeEventListener('change', handleDesktopChange);
     };
   }, [menuOpen]);
 
