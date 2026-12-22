@@ -60,7 +60,7 @@ export async function handleTestDrivePost(
     },
   );
   if (auth.error) return auth.error;
-  const { service, customer, serviceRoleKey } = auth;
+  const { service, user, customer, serviceRoleKey } = auth;
   const customerId = customer.id;
 
   const fetchVehicle = (columns: string) =>
@@ -119,7 +119,7 @@ export async function handleTestDrivePost(
   }
 
   const rateLimitHashes = createTestDriveRateLimitHashes(
-    submission.email,
+    user.email || String(customerId),
     clientIp ?? '127.0.0.1',
     serviceRoleKey,
   );

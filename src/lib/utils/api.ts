@@ -78,15 +78,41 @@ async function currentUserId(): Promise<string> {
   return user.id;
 }
 
+let customerIdLookup: { userId: string; promise: Promise<string | null> } | null = null;
+
+async function myCustomerIdOrNull(): Promise<string | null> {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await sb!.auth.getSession();
+  fail(sessionError);
+  const userId = session?.user?.id ?? (await currentUserId());
+  if (!customerIdLookup || customerIdLookup.userId !== userId) {
+    const promise = (async () => {
+      const { data, error } = await sb!
+        .from('customers')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      fail(error);
+      if (!data?.id) {
+        if (customerIdLookup?.userId === userId) customerIdLookup = null;
+        return null;
+      }
+      return data.id as string;
+    })().catch((err) => {
+      if (customerIdLookup?.userId === userId) customerIdLookup = null;
+      throw err;
+    });
+    customerIdLookup = { userId, promise };
+  }
+  return customerIdLookup.promise;
+}
+
 async function myCustomerId(): Promise<string> {
-  const { data, error } = await sb!
-    .from('customers')
-    .select('id')
-    .eq('user_id', await currentUserId())
-    .maybeSingle();
-  fail(error);
-  if (!data) throw new Error('Customer profile not found.');
-  return data.id;
+  const id = await myCustomerIdOrNull();
+  if (!id) throw new Error('Customer profile not found.');
+  return id;
 }
 
 async function cancelCustomerRecord(
@@ -141,7 +167,10 @@ export const api = {
   },
   onAuthChange(cb: (event: string, email: string | null) => void): () => void {
     if (!sb) return () => {};
-    const { data } = sb.auth.onAuthStateChange((event, s) => cb(event, s?.user.email ?? null));
+    const { data } = sb.auth.onAuthStateChange((event, s) => {
+      if (!s?.user?.id || customerIdLookup?.userId !== s.user.id) customerIdLookup = null;
+      cb(event, s?.user.email ?? null);
+    });
     return () => data.subscription.unsubscribe();
   },
   async signIn(email: string, password: string) {
@@ -196,6 +225,7 @@ export const api = {
     });
   },
   async signOut() {
+    customerIdLookup = null;
     if (sb) fail((await sb.auth.signOut({ scope: 'local' })).error);
     else localStorage.removeItem('mock:session');
   },
@@ -268,9 +298,12 @@ export const api = {
   },
   async listTestDrives(): Promise<TestDrive[]> {
     if (!sb) return mem.get<TestDrive[]>('testdrives', []).slice(0, 50);
+    const customerId = await myCustomerIdOrNull();
+    if (!customerId) return [];
     const { data, error } = await sb
       .from('test_drives')
       .select('id, vehicle_name, variant, preferred_date, preferred_time, status')
+      .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(50);
     fail(error);
@@ -362,9 +395,12 @@ export const api = {
   // ----- notifications -----
   async listNotifications(): Promise<Notice[]> {
     if (!sb) return mem.get<Notice[]>('notices', []).slice(0, 50);
+    const customerId = await myCustomerIdOrNull();
+    if (!customerId) return [];
     const { data, error } = await sb
       .from('notifications')
       .select('id, title, body, read, created_at')
+      .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(50);
     fail(error);
@@ -380,9 +416,12 @@ export const api = {
   // ----- inquiries & services -----
   async listInquiries(): Promise<Inquiry[]> {
     if (!sb) return mem.get<Inquiry[]>('inquiries_services', []).slice(0, 50);
+    const customerId = await myCustomerIdOrNull();
+    if (!customerId) return [];
     const { data, error } = await sb
       .from('inquiries_services')
       .select('id, vehicle_name, category, details, service_date, status, created_at')
+      .eq('customer_id', customerId)
       .order('created_at', { ascending: false })
       .limit(50);
     fail(error);

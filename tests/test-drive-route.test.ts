@@ -33,22 +33,24 @@ function makeRequest(body: Record<string, unknown>, headers: Record<string, stri
 }
 
 function makeSupabaseMock({
-  user = { id: 'u1' },
+  user = { id: 'u1', email: 'auth-customer@example.com' },
   customer = { id: 'cust-1' },
   vehicle = { id: validBody.vehicleId, model: 'Vios', year: 2026, variant_details: [{ name: '1.3 XLE CVT' }] },
   missingVariantDetailsColumn = false,
   trims = [],
   rateLimitAllowed = true,
   inserted = [],
+  rpcCalls = [],
   onTrimQuery,
 }: {
-  user?: { id: string } | null;
+  user?: { id: string; email?: string } | null;
   customer?: Record<string, unknown> | null;
   vehicle?: Record<string, unknown> | null;
   missingVariantDetailsColumn?: boolean;
   trims?: Array<{ trim_level: string }>;
   rateLimitAllowed?: boolean;
   inserted?: Array<Record<string, unknown>>;
+  rpcCalls?: Array<{ fn: string; args: Record<string, unknown> }>;
   onTrimQuery?: () => void;
 } = {}) {
   return (_url: string, key: string) => ({
@@ -58,7 +60,10 @@ function makeSupabaseMock({
           ? { data: { user }, error: null }
           : { data: { user: null }, error: new Error('bad') },
     },
-    rpc: async () => ({ data: rateLimitAllowed, error: null }),
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ fn, args });
+      return { data: rateLimitAllowed, error: null };
+    },
     from: (table: string) => {
       let selected = '';
       const chain = {
@@ -173,6 +178,28 @@ test('falls back to trim_level lookup when variant_details column is missing (42
   assert.equal(res.status, 201);
   assert.equal(inserted.length, 1);
   assert.equal(inserted[0].variant, '1.3 XLE CVT');
+});
+
+test('rate-limits test drives by authenticated account rather than untrusted form email', async () => {
+  const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const createClient = makeSupabaseMock({
+    user: { id: 'u1', email: 'real-account@example.com' },
+    rpcCalls,
+  });
+
+  const first = await handleTestDrivePost(
+    makeRequest({ ...validBody, email: 'spoofed-one@example.com' }, authHeaders),
+    { env: validEnv, allowedSlots: ['10:00 AM'], createClient },
+  );
+  const second = await handleTestDrivePost(
+    makeRequest({ ...validBody, email: 'victim@example.com' }, authHeaders),
+    { env: validEnv, allowedSlots: ['10:00 AM'], createClient },
+  );
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(rpcCalls.length, 2);
+  assert.equal(rpcCalls[0].args.p_email_hash, rpcCalls[1].args.p_email_hash);
 });
 
 test('handleTestDrivePatch cancels active owned test drives and blocks invalid, missing, or final rows', async () => {

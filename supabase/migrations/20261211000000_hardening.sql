@@ -118,12 +118,21 @@ create or replace function public.protect_customer_columns() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if (select auth.uid()) is not null and not public.is_staff() then
-    new.user_id := old.user_id;
-    new.email   := old.email;
-    new.status  := old.status;
-    new.source  := old.source;
-    new.interest := old.interest;
-    new.last_visit := old.last_visit;
+    new.id            := old.id;
+    new.user_id       := old.user_id;
+    new.email         := old.email;
+    new.customer_type := old.customer_type;
+    new.status        := old.status;
+    new.source        := old.source;
+    new.interest      := old.interest;
+    new.last_visit    := old.last_visit;
+    new.created_at    := old.created_at;
+    if btrim(coalesce(new.first_name, '')) = '' then
+      raise exception 'First name is required' using errcode = '22023';
+    end if;
+    if coalesce(btrim(new.phone), '') <> '' and btrim(new.phone) !~ '^[0-9]{11}$' then
+      raise exception 'Phone number must be exactly 11 numeric digits' using errcode = '22023';
+    end if;
   end if;
   return new;
 end $$;
@@ -284,18 +293,39 @@ grant execute on function public.my_customer_id() to authenticated;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if new.raw_user_meta_data ? 'first_name'
-     and not exists (select 1 from public.customers where lower(email) = lower(new.email)) then
+  if new.raw_user_meta_data ? 'first_name' then
+    if btrim(coalesce(new.raw_user_meta_data->>'first_name', '')) = '' then
+      raise exception 'First name is required' using errcode = '22023';
+    end if;
     if coalesce(btrim(new.raw_user_meta_data->>'phone'), '') !~ '^[0-9]{11}$' then
       raise exception 'Phone number must be exactly 11 numeric digits' using errcode = '22023';
     end if;
-    insert into public.customers (user_id, first_name, last_name, email, phone, customer_type)
-    values (new.id,
-            new.raw_user_meta_data->>'first_name',
-            coalesce(new.raw_user_meta_data->>'last_name',''),
-            new.email,
-            btrim(new.raw_user_meta_data->>'phone'),
-            case when new.raw_user_meta_data->>'customer_type' = 'Corporate' then 'Corporate' else 'Individual' end);
+  end if;
+  return new;
+end $$;
+create or replace function public.link_confirmed_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email_confirmed_at is not null then
+    update public.staff     set user_id = new.id, status = 'Active'
+      where lower(email) = lower(new.email) and user_id is null and status <> 'Suspended';
+    update public.customers set user_id = new.id
+      where lower(email) = lower(new.email) and user_id is null;
+    if new.raw_user_meta_data ? 'first_name'
+       and btrim(coalesce(new.raw_user_meta_data->>'first_name', '')) <> ''
+       and coalesce(btrim(new.raw_user_meta_data->>'phone'), '') ~ '^[0-9]{11}$'
+       and not exists (
+         select 1 from public.customers
+         where user_id = new.id or lower(email) = lower(new.email)
+       ) then
+      insert into public.customers (user_id, first_name, last_name, email, phone, customer_type)
+      values (new.id,
+              btrim(new.raw_user_meta_data->>'first_name'),
+              btrim(coalesce(new.raw_user_meta_data->>'last_name', '')),
+              new.email,
+              btrim(new.raw_user_meta_data->>'phone'),
+              case when new.raw_user_meta_data->>'customer_type' = 'Corporate' then 'Corporate' else 'Individual' end);
+    end if;
   end if;
   return new;
 end $$;

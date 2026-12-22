@@ -91,6 +91,9 @@ export function VehicleVisual({
     return (
       <div className={`vehicle-visual has-image ${compact ? 'compact' : ''}`}>
         <img
+          ref={(img) => {
+            if (img && img.complete && img.naturalWidth === 0) setFailedUrl(imageUrl);
+          }}
           src={imageUrl}
           alt={`Representative photo for Toyota ${model}`}
           loading={eager ? 'eager' : 'lazy'}

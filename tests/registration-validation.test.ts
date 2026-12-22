@@ -143,12 +143,20 @@ test('inline auth field helpers report required, invalid, and mismatch errors cl
   assert.equal(getConfirmPasswordError('Toyota2026', 'Toyota2026'), '');
 });
 
-test('schema and hardening handle_new_user validate 11-digit registration phone metadata', async () => {
+test('schema and hardening enforce registration phone, protected customer columns, and confirmed linking', async () => {
   for (const sqlPath of [
     '../supabase/schema.sql',
     '../supabase/migrations/20261211000000_hardening.sql',
   ]) {
     const sql = await readFile(new URL(sqlPath, import.meta.url), 'utf8');
     assert.match(sql, /create or replace function public\.handle_new_user[\s\S]*?\^\[0-9\]\{11\}\$/i);
+    assert.match(
+      sql,
+      /create or replace function public\.protect_customer_columns[\s\S]*?new\.customer_type\s*:=\s*old\.customer_type[\s\S]*?\^\[0-9\]\{11\}\$/i,
+    );
+    assert.match(
+      sql,
+      /create or replace function public\.link_confirmed_user[\s\S]*?new\.email_confirmed_at is not null[\s\S]*?insert into public\.customers/i,
+    );
   }
 });

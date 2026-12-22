@@ -23,7 +23,9 @@ export default function HomePage() {
   const [rotationPaused, setRotationPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [failedHeroUrls, setFailedHeroUrls] = useState<Record<string, true>>({});
-  const activeVehicle = vehicles[activeVehicleIndex] ?? vehicles[0];
+  const safeVehicleIndex =
+    vehicles.length > 0 && activeVehicleIndex < vehicles.length ? activeVehicleIndex : 0;
+  const activeVehicle = vehicles[safeVehicleIndex] ?? vehicles[0];
   const activeHeroImage =
     activeVehicle?.imageUrl && !failedHeroUrls[activeVehicle.imageUrl] ? activeVehicle.imageUrl : null;
 
@@ -53,13 +55,13 @@ export default function HomePage() {
   }, [activeVehicleIndex, reducedMotion, rotationPaused, vehicles.length]);
 
   useEffect(() => {
-    if (vehicles.length < 2 || activeVehicleIndex === 0) return;
-    const nextVehicle = vehicles[(activeVehicleIndex + 1) % vehicles.length];
+    if (vehicles.length < 2 || safeVehicleIndex === 0) return;
+    const nextVehicle = vehicles[(safeVehicleIndex + 1) % vehicles.length];
     if (nextVehicle?.imageUrl && !failedHeroUrls[nextVehicle.imageUrl]) {
       const image = new window.Image();
       image.src = nextVehicle.imageUrl;
     }
-  }, [activeVehicleIndex, failedHeroUrls, vehicles]);
+  }, [safeVehicleIndex, failedHeroUrls, vehicles]);
 
   function showVehicle(index: number) {
     setActiveVehicleIndex((index + vehicles.length) % vehicles.length);
@@ -111,11 +113,18 @@ export default function HomePage() {
             {activeHeroImage && activeVehicle ? (
               <img
                 key={activeVehicle.id}
+                ref={(img) => {
+                  if (img && img.complete && img.naturalWidth === 0) {
+                    setFailedHeroUrls((prev) => (prev[activeHeroImage] ? prev : { ...prev, [activeHeroImage]: true }));
+                  }
+                }}
                 src={activeHeroImage}
                 alt={`Representative photo for Toyota ${activeVehicle.model}`}
                 loading="eager"
                 fetchPriority="high"
-                onError={() => setFailedHeroUrls((prev) => ({ ...prev, [activeHeroImage]: true }))}
+                onError={() =>
+                  setFailedHeroUrls((prev) => (prev[activeHeroImage] ? prev : { ...prev, [activeHeroImage]: true }))
+                }
               />
             ) : (
               <div className="hero-fallback-emblem">
@@ -131,20 +140,20 @@ export default function HomePage() {
               {vehicles.length > 1 && (
                 <div className="hero-vehicle-controls">
                   <span>
-                    {String(activeVehicleIndex + 1).padStart(2, '0')} /{' '}
+                    {String(safeVehicleIndex + 1).padStart(2, '0')} /{' '}
                     {String(vehicles.length).padStart(2, '0')}
                   </span>
                   <button
                     type="button"
                     aria-label="Show previous vehicle"
-                    onClick={() => showVehicle(activeVehicleIndex - 1)}
+                    onClick={() => showVehicle(safeVehicleIndex - 1)}
                   >
                     <IconArrowLeft />
                   </button>
                   <button
                     type="button"
                     aria-label="Show next vehicle"
-                    onClick={() => showVehicle(activeVehicleIndex + 1)}
+                    onClick={() => showVehicle(safeVehicleIndex + 1)}
                   >
                     <IconArrowRight />
                   </button>
