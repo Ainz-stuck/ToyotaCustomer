@@ -58,6 +58,7 @@ function TestDriveForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     if (!isCustomer) {
       setError('Sign in to submit a test-drive request.');
       return;

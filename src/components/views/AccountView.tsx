@@ -122,6 +122,7 @@ function AccountViewBody({
   } = useCustomer();
 
   const [savedMessage, setSavedMessage] = useState('');
+  const [savedIsError, setSavedIsError] = useState(false);
   const [msg, setMsg] = useState('');
   const [msgIsError, setMsgIsError] = useState(false);
   const [inquirySubmitting, setInquirySubmitting] = useState(false);
@@ -625,8 +626,10 @@ function AccountViewBody({
               try {
                 await api.saveProfile(nextProfile);
                 onProfileSaved(nextProfile);
+                setSavedIsError(false);
                 setSavedMessage('Profile changes saved');
               } catch (err) {
+                setSavedIsError(true);
                 setSavedMessage((err as Error).message);
               } finally {
                 setProfileSubmitting(false);
@@ -678,7 +681,9 @@ function AccountViewBody({
               </label>
             </div>
             <div className="profile-actions">
-              <span>{savedMessage}</span>
+              <span className={savedIsError ? 'auth-alert' : ''} role={savedIsError ? 'alert' : 'status'}>
+                {savedMessage}
+              </span>
               <CtaPill type="submit" disabled={profileSubmitting}>
                 {profileSubmitting ? 'Saving…' : 'Save changes'}
               </CtaPill>

@@ -236,7 +236,11 @@ export const api = {
   },
   async updatePassword(password: string) {
     if (!isValidRegistrationPassword(password)) throw new Error(REGISTRATION_PASSWORD_ERROR);
-    if (sb) fail((await sb.auth.updateUser({ password })).error);
+    if (sb) {
+      fail((await sb.auth.updateUser({ password })).error);
+      customerIdLookup = null;
+      await sb.auth.signOut({ scope: 'local' });
+    }
   },
 
   // ----- vehicles (public) -----
@@ -336,7 +340,11 @@ export const api = {
     const customer_id = await myCustomerId();
     fail(
       saved
-        ? (await sb.from('saved_vehicles').insert({ customer_id, vehicle_id: vehicleId })).error
+        ? (
+            await sb
+              .from('saved_vehicles')
+              .upsert({ customer_id, vehicle_id: vehicleId }, { onConflict: 'customer_id,vehicle_id', ignoreDuplicates: true })
+          ).error
         : (await sb.from('saved_vehicles').delete().eq('customer_id', customer_id).eq('vehicle_id', vehicleId)).error,
     );
   },

@@ -1,6 +1,6 @@
 begin;
 
-select plan(44);
+select plan(45);
 
 insert into public.vehicles (model, year, status, published) values
   ('Pgtap RLS visible', 2026, 'Available', true),
@@ -257,6 +257,18 @@ select is(public.consume_test_drive_rate_limit(lpad(to_hex(8), 64, '0'), repeat(
 select is(public.consume_test_drive_rate_limit(lpad(to_hex(9), 64, '0'), repeat('c', 64)), true, 'ninth request from an IP is allowed');
 select is(public.consume_test_drive_rate_limit(lpad(to_hex(10), 64, '0'), repeat('c', 64)), true, 'tenth request from an IP is allowed');
 select is(public.consume_test_drive_rate_limit(lpad(to_hex(11), 64, '0'), repeat('c', 64)), false, 'eleventh request from an IP is blocked');
+do $$
+declare i integer;
+begin
+  for i in 1..10 loop
+    perform public.consume_test_drive_rate_limit(repeat('a', 64), repeat('d', 64));
+  end loop;
+end $$;
+select is(
+  public.consume_test_drive_rate_limit(repeat('e', 64), repeat('d', 64)),
+  true,
+  'throttled email retries do not exhaust shared IP quota'
+);
 reset role;
 
 select * from finish();

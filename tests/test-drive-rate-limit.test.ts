@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   createTestDriveRateLimitHashes,
@@ -22,4 +23,14 @@ test('creates stable, private HMAC identifiers for email and IP', () => {
   assert.match(first.emailHash, /^[0-9a-f]{64}$/);
   assert.match(first.ipHash, /^[0-9a-f]{64}$/);
   assert.doesNotMatch(first.emailHash, /dealer|example/i);
+});
+
+test('rate-limit SQL short-circuits throttled accounts before incrementing shared IP counts', async () => {
+  for (const sqlPath of ['../supabase/schema.sql', '../supabase/rate-limit.sql']) {
+    const sql = await readFile(new URL(sqlPath, import.meta.url), 'utf8');
+    assert.match(
+      sql,
+      /returning request_count into v_email_count;[\s\S]*?if v_email_count > 3 then\s+return false;\s+end if;[\s\S]*?values \('ip'/i,
+    );
+  }
 });

@@ -124,7 +124,7 @@ function syncAccountList<T>(
       }));
     })
     .finally(() => {
-      if (!isActive() || seqRef.current === seq) onDone?.();
+      onDone?.();
     });
 }
 
@@ -162,7 +162,7 @@ function syncProfileState(
       }));
     })
     .finally(() => {
-      if (!isActive() || seqRef.current === seq) onDone?.();
+      onDone?.();
     });
 }
 
@@ -587,7 +587,7 @@ export function CustomerShell({
   const savedSeqRef = useRef(0);
   const profileSeqRef = useRef(0);
   const vehiclesSeqRef = useRef(0);
-  const inFlightRef = useRef(new Set<string>());
+  const inFlightRef = useRef(new Map<string, number>());
   const hasVehiclesRef = useRef(hasInitialVehicles);
   const internalDepthRef = useRef(0);
   const lastRouteKeyRef = useRef<string | null>(null);
@@ -610,18 +610,19 @@ export function CustomerShell({
 
   useEffect(() => {
     let active = true;
+    const normalizeEmail = (mail: string | null | undefined) => mail?.trim().toLowerCase() || null;
     api
       .getSession()
       .then((s) => {
         if (!active) return;
-        setEmail(s?.email ?? null);
+        setEmail(normalizeEmail(s?.email));
         setSessionChecked(true);
       })
       .catch(() => {
         if (active) setSessionChecked(true);
       });
     const unsubscribe = api.onAuthChange((event, mail) => {
-      setEmail(mail);
+      setEmail(normalizeEmail(mail));
       setSessionChecked(true);
       setLogoutError('');
       if (event === 'PASSWORD_RECOVERY') {
@@ -686,18 +687,26 @@ export function CustomerShell({
       if (!isCustomer) return;
       const inflightKey = `${accountKey}:${tab}`;
       if (!force && inFlightRef.current.has(inflightKey)) return;
-      inFlightRef.current.add(inflightKey);
+      const seq =
+        tab === 'inquiries'
+          ? ++inquiriesSeqRef.current
+          : tab === 'test-drives'
+            ? ++testDrivesSeqRef.current
+            : tab === 'notifications'
+              ? ++noticesSeqRef.current
+              : ++profileSeqRef.current;
+      inFlightRef.current.set(inflightKey, seq);
       const done = () => {
-        inFlightRef.current.delete(inflightKey);
+        if (inFlightRef.current.get(inflightKey) === seq) inFlightRef.current.delete(inflightKey);
       };
       if (tab === 'inquiries') {
-        syncAccountList(api.listInquiries, accountKey, ++inquiriesSeqRef.current, inquiriesSeqRef, isActive, setInquiriesAccount, done);
+        syncAccountList(api.listInquiries, accountKey, seq, inquiriesSeqRef, isActive, setInquiriesAccount, done);
       } else if (tab === 'test-drives') {
-        syncAccountList(api.listTestDrives, accountKey, ++testDrivesSeqRef.current, testDrivesSeqRef, isActive, setTestDrivesAccount, done);
+        syncAccountList(api.listTestDrives, accountKey, seq, testDrivesSeqRef, isActive, setTestDrivesAccount, done);
       } else if (tab === 'notifications') {
-        syncAccountList(api.listNotifications, accountKey, ++noticesSeqRef.current, noticesSeqRef, isActive, setNoticesAccount, done);
+        syncAccountList(api.listNotifications, accountKey, seq, noticesSeqRef, isActive, setNoticesAccount, done);
       } else {
-        syncProfileState(accountKey, ++profileSeqRef.current, profileSeqRef, isActive, setProfileAccount, done);
+        syncProfileState(accountKey, seq, profileSeqRef, isActive, setProfileAccount, done);
       }
     },
     [isCustomer, accountKey],
@@ -799,7 +808,11 @@ export function CustomerShell({
         const current = prev.key === accountKey ? prev.ids : [];
         return {
           key: accountKey,
-          ids: on ? [...current, id] : current.filter((i) => i !== id),
+          ids: on
+            ? current.includes(id)
+              ? current
+              : [...current, id]
+            : current.filter((i) => i !== id),
           loaded: true,
           error: '',
         };
@@ -809,7 +822,11 @@ export function CustomerShell({
           if (prev.key !== accountKey) return prev;
           return {
             ...prev,
-            ids: on ? prev.ids.filter((i) => i !== id) : [...prev.ids, id],
+            ids: on
+              ? prev.ids.filter((i) => i !== id)
+              : prev.ids.includes(id)
+                ? prev.ids
+                : [...prev.ids, id],
           };
         });
         setActionErrorState({ key: accountKey, message: error.message });
@@ -959,13 +976,14 @@ export function CustomerShell({
     return (
       <CustomerContext.Provider value={contextValue}>
         <AuthFlow
+          key={authStart}
           initialView={authStart}
           onBack={() => {
             setAuthOpen(false);
             setPendingHref(null);
           }}
           onAuthenticated={(mail) => {
-            setEmail(mail);
+            setEmail(mail.trim().toLowerCase());
             setSessionChecked(true);
             setLogoutError('');
             setAuthOpen(false);

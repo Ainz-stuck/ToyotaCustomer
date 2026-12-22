@@ -230,7 +230,7 @@ function SignInForm({
     if (getAuthEmailError(email) || getSignInPasswordError(password)) {
       return;
     }
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     setSubmitting(true);
     api
       .signIn(trimmedEmail, password)

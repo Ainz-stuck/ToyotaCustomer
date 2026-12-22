@@ -48,6 +48,10 @@ begin
   do update set request_count = least(limits.request_count + 1, 4)
   returning request_count into v_email_count;
 
+  if v_email_count > 3 then
+    return false;
+  end if;
+
   insert into public.test_drive_rate_limits as limits
     (identifier_type, identifier_hash, window_start, request_count)
   values ('ip', p_ip_hash, v_window_start, 1)
@@ -55,7 +59,7 @@ begin
   do update set request_count = least(limits.request_count + 1, 11)
   returning request_count into v_ip_count;
 
-  return v_email_count <= 3 and v_ip_count <= 10;
+  return v_ip_count <= 10;
 end
 $$;
 
