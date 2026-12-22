@@ -92,3 +92,42 @@ test('Commuter Deluxe resolves to the local transparent PNG cutout even for lega
   const cutout = await readFile(new URL('../public/images/vehicles/commuter-deluxe.png', import.meta.url));
   assert.equal(cutout.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
 });
+
+test('Zenix resolves to the live Toyota PH cutout and remaps the expired 403 CDN URL', () => {
+  const liveZenixUrl = 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1797467431616_000.webp';
+  assert.equal(vehiclePhotoFor('Zenix'), liveZenixUrl);
+
+  const remapped = mapPublicVehicleRow({
+    id: 'zenix',
+    model: 'Zenix',
+    category: 'MPV',
+    year: 2026,
+    seats: 7,
+    price: 1676000,
+    catalog_source: 'zigwheels',
+    spec_source: 'zigwheels',
+    availability: 'Available',
+    summary: null,
+    image_url: 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp',
+    variants: [],
+    variant_details: [],
+  });
+  assert.equal(remapped.imageUrl, liveZenixUrl);
+
+  const custom = mapPublicVehicleRow({
+    id: 'zenix',
+    model: 'Zenix',
+    category: 'MPV',
+    year: 2026,
+    seats: 7,
+    price: 1676000,
+    catalog_source: 'zigwheels',
+    spec_source: 'zigwheels',
+    availability: 'Available',
+    summary: null,
+    image_url: 'https://example.com/custom-zenix.webp',
+    variants: [],
+    variant_details: [],
+  });
+  assert.equal(custom.imageUrl, 'https://example.com/custom-zenix.webp');
+});

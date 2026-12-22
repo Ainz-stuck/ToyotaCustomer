@@ -22,7 +22,10 @@ export default function HomePage() {
   const [activeVehicleIndex, setActiveVehicleIndex] = useState(0);
   const [rotationPaused, setRotationPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [failedHeroUrls, setFailedHeroUrls] = useState<Record<string, true>>({});
   const activeVehicle = vehicles[activeVehicleIndex] ?? vehicles[0];
+  const activeHeroImage =
+    activeVehicle?.imageUrl && !failedHeroUrls[activeVehicle.imageUrl] ? activeVehicle.imageUrl : null;
 
   const categories = useMemo(
     () =>
@@ -52,11 +55,11 @@ export default function HomePage() {
   useEffect(() => {
     if (vehicles.length < 2 || activeVehicleIndex === 0) return;
     const nextVehicle = vehicles[(activeVehicleIndex + 1) % vehicles.length];
-    if (nextVehicle?.imageUrl) {
+    if (nextVehicle?.imageUrl && !failedHeroUrls[nextVehicle.imageUrl]) {
       const image = new window.Image();
       image.src = nextVehicle.imageUrl;
     }
-  }, [activeVehicleIndex, vehicles]);
+  }, [activeVehicleIndex, failedHeroUrls, vehicles]);
 
   function showVehicle(index: number) {
     setActiveVehicleIndex((index + vehicles.length) % vehicles.length);
@@ -94,7 +97,7 @@ export default function HomePage() {
 
         <Bezel dark className="hero-stage-shell" coreClassName="hero-vehicle-shell">
           <div
-            className={`hero-vehicle ${activeVehicle?.imageUrl ? 'has-image' : ''}`}
+            className={`hero-vehicle ${activeHeroImage ? 'has-image' : ''}`}
             role="group"
             aria-label="Featured Toyota vehicles"
           >
@@ -105,13 +108,14 @@ export default function HomePage() {
               )}
             </div>
 
-            {activeVehicle?.imageUrl ? (
+            {activeHeroImage && activeVehicle ? (
               <img
                 key={activeVehicle.id}
-                src={activeVehicle.imageUrl}
+                src={activeHeroImage}
                 alt={`Representative photo for Toyota ${activeVehicle.model}`}
                 loading="eager"
                 fetchPriority="high"
+                onError={() => setFailedHeroUrls((prev) => ({ ...prev, [activeHeroImage]: true }))}
               />
             ) : (
               <div className="hero-fallback-emblem">

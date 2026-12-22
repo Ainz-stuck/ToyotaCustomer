@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- vehicle photos use runtime-provided URLs */
 import Image from 'next/image';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import toyotaGanaLogoDark from '../../../public/images/toyota-gana-logo-dark.png';
 import toyotaGanaLogoLight from '../../../public/images/toyota-gana-logo-light.png';
 import { IconArrowLeft, IconHeart } from '@/components/ui/Icons';
@@ -86,7 +86,8 @@ export function VehicleVisual({
   compact?: boolean;
   eager?: boolean;
 }) {
-  if (imageUrl) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (imageUrl && failedUrl !== imageUrl) {
     return (
       <div className={`vehicle-visual has-image ${compact ? 'compact' : ''}`}>
         <img
@@ -94,6 +95,7 @@ export function VehicleVisual({
           alt={`Representative photo for Toyota ${model}`}
           loading={eager ? 'eager' : 'lazy'}
           decoding={eager ? 'sync' : 'async'}
+          onError={() => setFailedUrl(imageUrl)}
         />
       </div>
     );

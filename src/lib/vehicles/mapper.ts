@@ -68,17 +68,19 @@ const TOYOTA_VEHICLE_PHOTOS: Record<string, string> = {
   vios: 'https://content.toyota.com.ph/uploads/prices/332/002_332_1732166676874_000.webp',
   wigo: 'https://content.toyota.com.ph/uploads/prices/855/002_855_1764822410038_000.webp',
   'yaris cross': 'https://content.toyota.com.ph/uploads/prices/959/002_959_1754043258295_000.webp',
-  zenix: 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp',
+  zenix: 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1797467431616_000.webp',
 };
 
-const LEGACY_OPAQUE_VEHICLE_URLS: Record<string, string> = {
+const LEGACY_VEHICLE_IMAGE_URLS: Record<string, string> = {
   'https://content.toyota.com.ph/uploads/prices/953/002_953_1764823152132_000.webp':
-    '/images/vehicles/commuter-deluxe.png',
+    TOYOTA_VEHICLE_PHOTOS['commuter deluxe'],
+  'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp':
+    TOYOTA_VEHICLE_PHOTOS.zenix,
 };
 
 function resolveVehicleImageUrl(rawUrl: string | null | undefined, model: string): string | null {
   const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  if (trimmed) return LEGACY_OPAQUE_VEHICLE_URLS[trimmed] ?? trimmed;
+  if (trimmed) return LEGACY_VEHICLE_IMAGE_URLS[trimmed] ?? trimmed;
   return vehiclePhotoFor(model);
 }
 

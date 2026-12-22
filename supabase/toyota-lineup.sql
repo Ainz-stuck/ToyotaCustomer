@@ -99,13 +99,16 @@ with lineup(model, category, image_url, year, seats, price, summary, catalog_sou
     ('Vios', 'Sedan', 'https://content.toyota.com.ph/uploads/prices/332/002_332_1732166676874_000.webp', 2026, 5, 738000, '1.3L gasoline, MT/CVT, 5 seats, 98 hp.', 'zigwheels', '[{"name":"1.3 J M/T","price":738000,"engine":"Dual VVT-i, 4-Cylinder In-Line DOHC 16V EFI","transmission":"5-Speed M/T"},{"name":"1.3 XE CVT","price":780000,"engine":"Dual VVT-i, 4-Cylinder In-Line DOHC 16V EFI","transmission":"CVT"},{"name":"1.3 XLE M/T","price":868000,"engine":"Dual VVT-i, 4-Cylinder In-Line DOHC 16V EFI","transmission":"5-Speed M/T"},{"name":"1.3 XLE CVT","price":908000,"engine":"Dual VVT-i, 4-Cylinder In-Line DOHC 16V EFI","transmission":"CVT"}]'::jsonb),
     ('Wigo', 'Hatchback', 'https://content.toyota.com.ph/uploads/prices/855/002_855_1764822410038_000.webp', 2026, 5, 615000, '1.0L gasoline, MT/CVT, 5 seats, 65 hp.', 'zigwheels', '[{"name":"J M/T","price":615000,"engine":"1KR-VE 3-cylinder, In-Line, 12-valve DOHC","transmission":"5-speed MT"},{"name":"E CVT","price":690000,"engine":"1KR-VE 3-cylinder, In-Line, 12-valve DOHC","transmission":"CVT"},{"name":"G CVT","price":735000,"engine":"1KR-VE 3-cylinder, In-Line, 12-valve DOHC","transmission":"CVT"}]'::jsonb),
     ('Yaris Cross', 'SUV', 'https://content.toyota.com.ph/uploads/prices/959/002_959_1754043258295_000.webp', 2026, 5, 1210000, '1.5L gasoline or hybrid, CVT, 5 seats, 90-105 hp.', 'zigwheels', '[{"name":"1.5 G CVT","price":1210000,"engine":"2NR-VE 4-Cylinder, In-Line, 16-Valve, Dual VVT-i","transmission":"CVT"},{"name":"1.5 V CVT","price":1318000,"engine":"2NR-VE 4-Cylinder, In-Line, 16-Valve, Dual VVT-i","transmission":"CVT"},{"name":"1.5 S HEV CVT","price":1610000,"engine":"Hybrid 4-cylinder, In-Line, 16-Valve, Dual VVT-i","transmission":null},{"name":"1.5 SE HEV CVT","price":1690000,"engine":"Hybrid 4-cylinder, In-Line, 16-Valve, Dual VVT-i","transmission":null}]'::jsonb),
-    ('Zenix', 'MPV', 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp', 2026, 7, 1676000, '2.0L gasoline or hybrid, CVT, 7 seats, 150-174 hp.', 'zigwheels', '[{"name":"2.0 V CVT","price":1676000,"engine":"M20A-FKS 4-cylinder, In-Line, 16-Valve DOHC; Chain Drive (with Dual VVT-i)","transmission":null},{"name":"2.0 Q HEV CVT","price":2006000,"engine":"M20A-FXS Hybrid; 4-cylinder, In-Line, 16-Valve DOHC; Chain Drive (with Dual VVT-i)","transmission":null}]'::jsonb)
+    ('Zenix', 'MPV', 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1797467431616_000.webp', 2026, 7, 1676000, '2.0L gasoline or hybrid, CVT, 7 seats, 150-174 hp.', 'zigwheels', '[{"name":"2.0 V CVT","price":1676000,"engine":"M20A-FKS 4-cylinder, In-Line, 16-Valve DOHC; Chain Drive (with Dual VVT-i)","transmission":null},{"name":"2.0 Q HEV CVT","price":2006000,"engine":"M20A-FXS Hybrid; 4-cylinder, In-Line, 16-Valve DOHC; Chain Drive (with Dual VVT-i)","transmission":null}]'::jsonb)
 ),
 updated as (
   update public.vehicles v
      set image_url = case
            when coalesce(v.image_url, '') = ''
-             or v.image_url = '/images/vehicles/commuter-deluxe.png'
+             or v.image_url in (
+               '/images/vehicles/commuter-deluxe.png',
+               'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp'
+             )
              then l.image_url
            else v.image_url
          end,
@@ -123,7 +126,7 @@ updated as (
          variant_details = case when jsonb_array_length(v.variant_details) = 0 then l.variant_details else v.variant_details end
     from lineup l
    where lower(trim(v.model)) = lower(l.model)
-     and (coalesce(v.image_url, '') = '' or v.image_url = '/images/vehicles/commuter-deluxe.png' or v.catalog_source is not null or v.price is null or v.spec_source is null or (jsonb_array_length(v.variant_details) = 0 and jsonb_array_length(l.variant_details) > 0))
+     and (coalesce(v.image_url, '') = '' or v.image_url in ('/images/vehicles/commuter-deluxe.png', 'https://content.toyota.com.ph/uploads/prices/1012/002_1012_1787667789688_000.webp') or v.catalog_source is not null or v.price is null or v.spec_source is null or (jsonb_array_length(v.variant_details) = 0 and jsonb_array_length(l.variant_details) > 0))
   returning v.id
 ),
 inserted as (
